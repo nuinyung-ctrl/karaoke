@@ -135,6 +135,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <button class="chip" data-tr="beat">박자<small>제때 들어가기</small></button>
   </div>
   <details><summary>더 많은 기능 (가사 넣기 · 키 · 템포 · 튜너)</summary>
+  <div class="row" id="baseRow">
+    <button id="hideBtn">이 기본 노래 목록에서 지우기</button>
+    <button id="unhideBtn" hidden>지운 기본 노래 되살리기</button>
+  </div>
   <div class="row" id="mine" hidden>
     <div class="lab">선택한 내 노래</div>
     <button id="renBtn">아래 칸의 제목으로 이름 바꾸기</button>
@@ -282,7 +286,7 @@ function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 function prep(){const p=song.list?{notes:song.list.map(n=>({...n})),phr:song.phr,beats:song.beats}:parse(song.notes);notes=p.notes;phr=p.phr;const kk=song.audio?0:key,tp=song.audio?1:tempo;beat=60/(song.bpm*tp);
  notes.forEach(n=>{n.m=n.m0+kk;n.s=n.b*beat;n.len=n.d*beat;n.f=0;n.v=0;n.g=0;n.sd=0;n.sq=0;n.on=null});
- const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;if(typeof applyBg==='function'&&!playing)applyBg();$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);$('#mrLab').hidden=!song.audio;$('#mrLab').firstChild.textContent=song.mr?'반주 파일 바꾸기':'반주 파일 붙이기';
+ const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;$('#hideBtn').hidden=!!(song.user||song.tr||!SONGS.includes(song));$('#unhideBtn').hidden=!HID.length;$('#baseRow').hidden=$('#hideBtn').hidden&&$('#unhideBtn').hidden;if(typeof applyBg==='function'&&!playing)applyBg();$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);$('#mrLab').hidden=!song.audio;$('#mrLab').firstChild.textContent=song.mr?'반주 파일 바꾸기':'반주 파일 붙이기';
  $('#hTitle').textContent=song.title;$('#hSub').textContent=song.audio?song.sub+' · '+(mrOn?(song.mr?'반주 파일':'목소리 줄임'):'원곡'):song.sub+' · 키 '+(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%'}
 function lyrLine(k){if(k===curPhr)return;curPhr=k;const L=song.lyr;$('#l1').innerHTML=k>=0?'<span>'+esc(L[k].x)+'</span>':'';$('#l2').innerHTML=L[k+1]?'<span>'+esc(L[k+1].x)+'</span>':''}
 
@@ -291,7 +295,8 @@ function lyrics(k){if(k===curPhr)return;curPhr=k;
  $('#l1').innerHTML=mk(k);$('#l2').innerHTML=mk(k+1)}
 
 let USER=[];try{USER=JSON.parse(localStorage.getItem('kb-user-songs')||'[]')}catch(e){}
-const ALL=()=>USER.slice().reverse().concat(SONGS);
+let HID=[];try{HID=JSON.parse(localStorage.getItem('kb-hidden')||'[]')}catch(e){}
+const ALL=()=>USER.slice().reverse().concat(SONGS.filter(x=>!HID.includes(x.id)));
 async function keep(){try{if(navigator.storage&&navigator.storage.persist){if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}}catch(e){}return false}
 function saveUser(){keep();try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
 function songs(){const box=$('#songs');box.querySelectorAll('.chip').forEach(c=>c.remove());box.insertAdjacentHTML('beforeend',ALL().map(s=>'<button class="chip" data-id="'+s.id+'" aria-pressed="'+(s===song)+'">'+esc(s.title)+'<small>'+s.sub+'</small></button>').join(''))}
@@ -334,7 +339,7 @@ function begin(t0,lead,ab,c,d=0){hist=[];idx=0;playing=true;T0=t0;
  lock(true)}
 let wl=null;async function awake(on){try{if(on){if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){await wl.release();wl=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(playing||syncing||$('#go').textContent==='분석 중…'))awake(true)});
-function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn,#mrFile').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
+function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn,#mrFile,#hideBtn,#unhideBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}try{if(dryG){dryG.disconnect();wetG.disconnect()}}catch(e){}songIn=dryG=wetG=null;
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
@@ -680,12 +685,14 @@ $('#mrFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
  status('반주 파일을 원곡에 맞추는 중…');let mb;try{mb=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 반주 파일은 읽을 수 없어요.',true);return}
  const k=sg.srcId||sg.id,al=align(ob,mb);if(await idb('put','mr-'+k,f)===null){status('이 브라우저는 저장이 막혀 있어서 반주를 붙이지 못했어요.',true);return}mrCache[k]=mb;USER.filter(u=>(u.srcId||u.id)===k).forEach(u=>{u.mr={d:al.d}});saveUser();prep();
  status(al.ok?'반주 파일을 붙였어요'+(Math.abs(al.d)>=.1?' (시작점 '+Math.abs(al.d).toFixed(1)+'초 차이 보정)':'')+'. ▶ 시작을 누르면 반주 파일로 불러요!':'반주를 붙였는데 박자를 자동으로 맞추지 못해서 시작점이 같다고 봤어요. 어긋나면 알려 주세요.',!al.ok)};
+$('#hideBtn').onclick=()=>{if(playing||!SONGS.includes(song))return;const t=song.title;HID.push(song.id);try{localStorage.setItem('kb-hidden',JSON.stringify(HID))}catch(e){}song=ALL()[0]||SONGS.find(x=>!HID.includes(x.id))||SONGS[0];songs();prep();if(!ac)draw(-1.5,0);status('「'+t+'」을 목록에서 지웠어요. 「지운 기본 노래 되살리기」로 언제든 다시 꺼낼 수 있어요.')};
+$('#unhideBtn').onclick=()=>{HID=[];try{localStorage.removeItem('kb-hidden')}catch(e){}songs();prep();status('기본 노래를 다시 보이게 했어요.')};
 $('#editBtn').onclick=()=>{if(!song.lyr)return;$('#edL').innerHTML=song.lyr.map((l,i)=>'<label style="display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:center;margin:0"><b style="float:none;font-size:13px;color:#cfc6f0">'+mmss(l.t)+'</b><input class="inp" data-i="'+i+'" value="'+esc(l.x)+'" style="min-height:40px;width:100%"></label>').join('');$('#edOv').classList.add('on')};
 $('#edCancel').onclick=()=>$('#edOv').classList.remove('on');
 $('#edSave').onclick=()=>{const v=[...document.querySelectorAll('#edL input')].map(x=>({i:+x.dataset.i,x:x.value.trim()}));song.lyr=v.filter(o=>o.x).map(o=>({x:o.x.slice(0,120),t:song.lyr[o.i].t}));saveUser();$('#edOv').classList.remove('on');curPhr=-2;prep();status('가사를 저장했어요.')};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
-songs();prep();if(USER.length)keep();
+if(HID.includes(song.id))song=ALL()[0]||song;songs();prep();if(USER.length)keep();
 try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
 </script>
