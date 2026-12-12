@@ -193,6 +193,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 25</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -766,7 +767,8 @@ $('#reAll').onclick=async()=>{const ks=[...new Set(USER.filter(u=>u.audio).map(u
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 if(HID.includes(song.id))song=ALL()[0]||song;songs();prep();if(USER.length)keep();
-try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http')){let hadCtl=!!navigator.serviceWorker.controller,re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!re&&!playing){re=true;location.reload()}hadCtl=true})}
+ if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
 </script>
 </body>
