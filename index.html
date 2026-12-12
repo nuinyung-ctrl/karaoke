@@ -467,7 +467,7 @@ function timeLyr(lines,s){const L=lines.length;if(!L)return null;const ls=s.list
   const near=st.reduce((b,v)=>Math.abs(v-t)<Math.abs(b-t)?v:b,1e9);if(Math.abs(near-t)<1.5)t=near;t=Math.max(t,prev+.3);prev=t;return{x,t}})}
 function addSong(fr,fd,raw,extra){const r=segment(fr,fd,raw);if(!r){status('멜로디를 충분히 못 잡았어요. 노랫소리가 또렷한 파일로 다시 해 주세요.',true);return null}
  const s={id:'u'+Date.now(),title:($('#nTitle').value.trim()||'내 노래 '+(USER.length+1)),sub:raw?'원곡 · '+r.list.length+'음':'내가 부른 멜로디',bpm:60,user:true,...r,...extra};
- const ly=timeLyr(lyrLines(),s);if(ly)s.lyr=ly;
+ const ly=timeLyr(lyrLines(),s);if(ly)s.lyr=ly;else if(s.lyr&&s.lyr.length&&raw){s.lyrSrc='screen';const L=gate(s.list,s.lyr);if(L!==s.list){s.list=L;s.phr=mkPhr(L)}}
  USER.push(s);saveUser();song=s;key=0;tempo=1;$('#kV').textContent='키 0';$('#sV').textContent='템포 100%';$('#nTitle').value='';$('#nLyr').value='';songs();prep();if(!ac)draw(-1.5,0);
  status('「'+s.title+'」 완성! ▶ 시작을 눌러 바로 불러 보세요.'+(s.lyr?' 가사가 엇나가면 「가사 타이밍 맞추기」를 쓰세요.':''));return s}
 $('#recBtn').onclick=async()=>{if(rec){const r=rec;rec=null;$('#recBtn').textContent='● 불러서 만들기';lock(false);$('#go').disabled=false;addSong(r,1/60,false);return}
@@ -491,7 +491,7 @@ async function addOne(fl,opt={}){if(playing)stop(false);await ensure();const mic
   else{const g=segs[0]&&(segs[0].s>.5||segs[0].e<ab.duration-.5)?segs[0]:{s:0,e:ab.duration},trim=g.e-g.s<ab.duration-1,ex={audio:true,rec:!!(V&&V.rec),title:typed||vt(0)||fl.name.replace(/\.[^.]+$/,'').slice(0,40)},ly=vl(g);if(trim)ex.seg=g;if(V&&V.covers&&V.covers[0])ex.cover=true;if(ly&&ly.length)ex.lyr=ly;s=addSong(trim?fr.filter(p=>p.t>=g.s&&p.t<g.e):fr,H/SR,true,ex);if(s&&s.cover){await idb('put','cover-'+s.id,V.covers[0]);shownBg='';applyBg()}if(s){s.beats=trim?g.e:Math.max(s.beats,ab.duration);saveUser();cache[s.id]=ab;if(V&&V.lyr.length)status('「'+s.title+'」 완성! 화면 자막에서 가사 '+V.lyr.length+'줄을 읽어서 넣었어요.')}}
   if(s&&!await idb('put',s.id,fl))status('이 브라우저는 원곡 저장이 막혀 있어서, 새로고침하면 파일을 다시 골라야 해요.',true)
   if(s&&opt.mr){status('반주 파일을 원곡에 맞추는 중…');let mb=null;try{mb=await ac.decodeAudioData(await opt.mr.arrayBuffer())}catch(er){status('반주 파일을 읽지 못해서 원곡만 넣었어요.',true)}
-   if(mb){const k=s.srcId||s.id,al=align(ab,mb);await idb('put','mr-'+k,opt.mr);mrCache[k]=mb;USER.filter(u=>(u.srcId||u.id)===k).forEach(u=>{u.mr={d:al.d}});saveUser();
+   if(mb){const k=s.srcId||s.id,al=align(ab,mb);await idb('put','mr-'+k,opt.mr);mrCache[k]=mb;USER.filter(u=>(u.srcId||u.id)===k).forEach(u=>{u.mr={d:al.d}});saveUser();if(al.ok)await vocalMelody(k,ab,mb,al.d);
     status(al.ok?'반주를 원곡에 맞췄어요'+(Math.abs(al.d)>=.1?' (시작점 '+Math.abs(al.d).toFixed(1)+'초 차이 보정)':'')+'. 이제 반주 파일로 불러요!':'반주와 원곡의 박자를 자동으로 맞추지 못해서 시작점이 같다고 보고 넣었어요. 어긋나면 알려 주세요.',!al.ok)}}
   lock(false);$('#go').disabled=false;if(s&&micOk)startSong();return s}
  finally{lock(false);$('#go').disabled=false}}
@@ -688,6 +688,19 @@ function align(a,b){const en=x=>{const c0=x.getChannelData(0),c1=x.numberOfChann
  const A=en(a),B=en(b),M=3000,cs=[];let best=-1e9,bl=0;for(let L=-M;L<=M;L++){let s2=0;const i0=Math.max(0,-L),i1=Math.min(A.length,B.length-L);for(let i=i0;i<i1;i+=2)s2+=A[i]*B[i+L];cs.push(s2);if(s2>best){best=s2;bl=L}}
  const sd=[...cs].sort((x,y)=>x-y),med=sd[sd.length>>1],mad=sd.map(x=>Math.abs(x-med)).sort((x,y)=>x-y)[sd.length>>1]||1;const ok=(best-med)/mad>8;return{d:ok?bl/100:0,ok}}
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
+function mkPhr(list){const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45){phr.push([ps,i+1]);ps=i+1}});return phr}
+function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.5,z=T[T.length-1]+10,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>14)gaps.push([T[i-1]+8,T[i]-1.5]);
+ const out=list.filter(n=>n.b+n.d>a&&n.b<z&&!gaps.some(([x,y])=>n.b>x&&n.b+n.d<y));return out.length>=3?out:list}
+async function pitchTrack(sig,SR,label){let g2=0;for(let i=0;i<sig.length;i+=7)g2+=sig[i]*sig[i];const rmin=Math.max(.004,Math.sqrt(g2/(sig.length/7))*.5),fr=[],sm=[],H=320;
+ for(let i=0;i+1024<sig.length;i+=H){const f=detect(sig.subarray(i,i+1024),SR,.72,rmin);let m=null;if(f>0){sm.push(69+12*Math.log2(f/440));if(sm.length>5)sm.shift();m=[...sm].sort((a,b)=>a-b)[sm.length>>1]}else sm.length=0;fr.push({t:i/SR,m});
+  if(fr.length%400===0){status(label+' '+Math.round(100*i/sig.length)+'%');await new Promise(r=>setTimeout(r))}}return fr}
+async function band16(ab){const SR=16000,oc=new OfflineAudioContext(1,Math.ceil(ab.duration*SR),SR),src=oc.createBufferSource(),hp=oc.createBiquadFilter(),lp=oc.createBiquadFilter();hp.type='highpass';hp.frequency.value=160;lp.type='lowpass';lp.frequency.value=1000;src.buffer=ab;src.connect(hp).connect(lp).connect(oc.destination);src.start();return(await oc.startRendering()).getChannelData(0)}
+async function vocalMelody(k,abO,abM,d){const SR=16000,o=await band16(abO),m=await band16(abM);let sh=Math.round(d*SR);
+ const c0=Math.min(o.length-SR*12,Math.max(0,Math.floor(o.length/3))),W=SR*10;let best=-1e18,bs=sh;for(let L=sh-240;L<=sh+240;L++){let s2=0;for(let i=c0;i<c0+W;i+=4){const j=i+L;if(j>=0&&j<m.length)s2+=o[i]*m[j]}if(s2>best){best=s2;bs=L}}sh=bs;
+ let om=0,mm=0;for(let i=0;i<o.length;i+=3){const j=i+sh;if(j>=0&&j<m.length){om+=o[i]*m[j];mm+=m[j]*m[j]}}const g=mm>0?om/mm:0,v=new Float32Array(o.length);for(let i=0;i<o.length;i++){const j=i+sh;v[i]=o[i]-(j>=0&&j<m.length?g*m[j]:0)}
+ const fr=await pitchTrack(v,SR,'반주를 빼고 목소리 멜로디 다시 뽑는 중…');let n=0;
+ for(const u of USER.filter(u=>(u.srcId||u.id)===k)){const a=u.seg?u.seg.s:-1,z=u.seg?u.seg.e:1e9,r=segment(fr.filter(p=>p.t>=a&&p.t<z),320/SR,true);if(!r)continue;let L=r.list;if(u.lyrSrc==='screen')L=gate(L,u.lyr);u.list=L;u.phr=mkPhr(L);n++}
+ saveUser();prep();return n}
 function findSongs(ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
  for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
  const th=Math.max(.003,pk*.02),segs=[];let st=-1,q=0;
@@ -700,8 +713,8 @@ function askSplit(segs,tt){return new Promise(ok=>{$('#spT').textContent='이 �
 $('#renBtn').onclick=()=>{const t=$('#nTitle').value.trim();if(!song.user)return;if(!t){status('아래 제목 칸에 새 이름을 먼저 적어 주세요.',true);return}song.title=t.slice(0,40);saveUser();$('#nTitle').value='';songs();prep();status('이름을 「'+song.title+'」로 바꿨어요.')};
 $('#mrFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user||!song.audio||playing)return;const sg=song,ob=await getBuf(sg);if(!ob)return;
  status('반주 파일을 원곡에 맞추는 중…');let mb;try{mb=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 반주 파일은 읽을 수 없어요.',true);return}
- const k=sg.srcId||sg.id,al=align(ob,mb);if(await idb('put','mr-'+k,f)===null){status('이 브라우저는 저장이 막혀 있어서 반주를 붙이지 못했어요.',true);return}mrCache[k]=mb;USER.filter(u=>(u.srcId||u.id)===k).forEach(u=>{u.mr={d:al.d}});saveUser();prep();
- status(al.ok?'반주 파일을 붙였어요'+(Math.abs(al.d)>=.1?' (시작점 '+Math.abs(al.d).toFixed(1)+'초 차이 보정)':'')+'. ▶ 시작을 누르면 반주 파일로 불러요!':'반주를 붙였는데 박자를 자동으로 맞추지 못해서 시작점이 같다고 봤어요. 어긋나면 알려 주세요.',!al.ok)};
+ const k=sg.srcId||sg.id,al=align(ob,mb);if(await idb('put','mr-'+k,f)===null){status('이 브라우저는 저장이 막혀 있어서 반주를 붙이지 못했어요.',true);return}mrCache[k]=mb;USER.filter(u=>(u.srcId||u.id)===k).forEach(u=>{u.mr={d:al.d}});saveUser();prep();if(al.ok){lock(true);try{await vocalMelody(k,ob,mb,al.d)}finally{lock(false)}}
+ status(al.ok?'반주 파일을 붙이고 음정 막대도 목소리만으로 다시 만들었어요'+(Math.abs(al.d)>=.1?' (시작점 '+Math.abs(al.d).toFixed(1)+'초 차이 보정)':'')+'. ▶ 시작을 누르면 반주 파일로 불러요!':'반주를 붙였는데 박자를 자동으로 맞추지 못해서 시작점이 같다고 봤어요. 어긋나면 알려 주세요.',!al.ok)};
 let lpFired=false,lpT=null,lpXY=null;
 function longPress(box,sel,fn){let T=null,XY=null;const cancel=()=>{clearTimeout(T);T=null};
  box.addEventListener('pointerdown',e=>{lpFired=false;const el=e.target.closest(sel);if(!el)return;XY=[e.clientX,e.clientY];cancel();T=setTimeout(()=>{T=null;lpFired=true;if(navigator.vibrate)try{navigator.vibrate(15)}catch(er){}fn(el)},520)});
