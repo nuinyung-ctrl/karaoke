@@ -131,6 +131,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <label class="btn hero" id="addLab">내 노래로 부르기<small>노래·영상 파일 고르면 바로 시작 · 반주·가사 파일도 함께 고를 수 있어요</small><input type="file" id="addFile" accept="audio/*,video/*,.txt,text/plain" multiple></label>
     <button id="go">▶ 시작</button>
   </div>
+  <div class="row"><button id="multiBtn">여러 곡·반주·가사 한 번에 넣기</button></div>
   <button id="vSkip" hidden>영상 분석 건너뛰기</button>
   <div id="status" role="status">파일을 고르거나 아래 노래를 누르면 바로 시작해요. 이어폰을 끼면 더 정확해요.</div>
   <div class="row folds" id="folds"></div>
@@ -193,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 26</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 27</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -245,8 +246,13 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 </div></div>
 <div class="ov" id="fsOv" role="dialog" aria-modal="true" aria-label="파일 정리"><div class="res trim">
   <h3 class="disp">고른 파일이 각각 뭔지 알려 주세요</h3>
-  <p style="color:#d3dce8;font-size:14px;margin:0 0 10px">파일 이름을 보고 미리 골라 뒀어요. 틀린 것만 바꾸세요. 원곡 하나가 노래 한 곡이 돼요.</p>
-  <div id="fsL" style="display:grid;gap:10px;max-height:55vh;overflow:auto"></div>
+  <p style="color:#d3dce8;font-size:14px;margin:0 0 10px">아래 ＋ 버튼으로 영상·반주·가사를 몇 번이든 더 고를 수 있어요. 파일 이름을 보고 역할을 미리 골라 두니 틀린 것만 바꾸세요. 원곡 하나가 노래 한 곡이 돼요.</p>
+  <div id="fsL" style="display:grid;gap:10px;max-height:45vh;overflow:auto"></div>
+  <div class="acts" style="grid-template-columns:1fr 1fr 1fr;margin-top:10px">
+    <label class="btn alt" style="justify-content:center;background:#ffffff22;color:#fff;border:0;font-size:14px;text-align:center">＋ 영상<input type="file" id="fsV" accept="video/*" multiple></label>
+    <label class="btn alt" style="justify-content:center;background:#ffffff22;color:#fff;border:0;font-size:14px;text-align:center">＋ 음악·반주<input type="file" id="fsA" accept="audio/*" multiple></label>
+    <label class="btn alt" style="justify-content:center;background:#ffffff22;color:#fff;border:0;font-size:14px;text-align:center">＋ 가사 파일<input type="file" id="fsT" accept=".txt,text/plain" multiple></label>
+  </div>
   <div class="acts"><button id="fsGo">이대로 넣기</button><button id="fsNo" class="alt">취소</button></div>
 </div></div>
 <div class="ov" id="spOv" role="dialog" aria-modal="true" aria-label="노래 나누기"><div class="res trim">
@@ -357,7 +363,7 @@ function begin(t0,lead,ab,c,d=0){hist=[];idx=0;playing=true;T0=t0;
  lock(true)}
 let wl=null;async function awake(on){try{if(on){if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){await wl.release();wl=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(playing||syncing||$('#go').textContent==='분석 중…'))awake(true)});
-function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn,#mrFile,#hideBtn,#unhideBtn,#reAll').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
+function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn,#mrFile,#hideBtn,#unhideBtn,#reAll,#multiBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}try{if(dryG){dryG.disconnect();wetG.disconnect()}}catch(e){}songIn=dryG=wetG=null;
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
@@ -492,6 +498,7 @@ async function addOne(fl,opt={}){if(playing)stop(false);await ensure();const mic
     status(al.ok?'반주를 원곡에 맞췄어요'+(Math.abs(al.d)>=.1?' (시작점 '+Math.abs(al.d).toFixed(1)+'초 차이 보정)':'')+'. 이제 반주 파일로 불러요!':'반주와 원곡의 박자를 자동으로 맞추지 못해서 시작점이 같다고 보고 넣었어요. 어긋나면 알려 주세요.',!al.ok)}}
   lock(false);$('#go').disabled=false;if(s&&micOk)startSong();return s}
  finally{lock(false);$('#go').disabled=false}}
+$('#multiBtn').onclick=async()=>{if(playing)stop(false);const plan=await askFiles([]);if(!plan)return;for(let i=0;i<plan.length;i++){const p=plan[i];await addOne(p.orig,{mr:p.mr,lyr:p.lyr,noStart:i<plan.length-1})}if(plan.length>1)status(plan.length+'곡을 넣었어요! 노래 목록에서 골라 부르세요.')};
 $('#addFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
  if(fs.length===1&&!/^text|\.txt$/i.test(fs[0].type+' '+fs[0].name)){await addOne(fs[0]);return}
  const plan=await askFiles(fs);if(!plan)return;
@@ -669,13 +676,15 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
  catch(e){}finally{$('#vSkip').hidden=true;if(url)URL.revokeObjectURL(url)}return R}
 const mrCache={};
 function askFiles(fs){return new Promise(ok=>{const strip=n=>n.replace(/\.[^.]+$/,'').replace(/\b(mr|inst(rumental)?|karaoke|off ?vocal)\b|반주|노래방|가사|lyrics?/gi,'').replace(/[\s_\-()\[\]]+/g,' ').trim();
- const R=fs.map(f=>{const n=f.name,t=/^text|\.txt$/i.test(f.type+' '+n)?'lyr':/\b(mr|inst(rumental)?|karaoke|off ?vocal)\b|반주|노래방/i.test(n)?'mr':String(f.type).startsWith('audio')||String(f.type).startsWith('video')?'orig':'skip';return{f,role:t,to:0}});
+ const mk=f=>{const n=f.name,t=/^text|\.txt$/i.test(f.type+' '+n)?'lyr':/\b(mr|inst(rumental)?|karaoke|off ?vocal)\b|반주|노래방/i.test(n)?'mr':String(f.type).startsWith('audio')||String(f.type).startsWith('video')?'orig':'skip';return{f,role:t,to:0}},R=fs.map(mk);
  const origs=()=>R.filter(r=>r.role==='orig');
  const guess=()=>{const O=origs();R.forEach((r,i)=>{if(r.role==='mr'||r.role==='lyr'){let bi=0,bv=-1;O.forEach((o,j)=>{const v=sim(strip(o.f.name),strip(r.f.name));if(v>bv){bv=v;bi=j}});r.to=O.length?bi:0}})};
- const draw=()=>{const O=origs();$('#fsL').innerHTML=R.map((r,i)=>'<div style="background:#ffffff12;border-radius:12px;padding:10px"><b style="float:none;display:block;font-size:14px;overflow-wrap:anywhere">'+esc(r.f.name)+' <span style="color:#b9c6d6;font-weight:400">· '+(r.f.size/1048576).toFixed(1)+'MB</span></b>'
+ const draw=()=>{const O=origs();if(!R.length)return;$('#fsL').innerHTML=R.map((r,i)=>'<div style="background:#ffffff12;border-radius:12px;padding:10px"><b style="float:none;display:block;font-size:14px;overflow-wrap:anywhere">'+esc(r.f.name)+' <span style="color:#b9c6d6;font-weight:400">· '+(r.f.size/1048576).toFixed(1)+'MB</span></b>'
   +'<select class="inp" data-i="'+i+'" data-k="role" style="width:100%;margin-top:6px">'+[['orig','원곡 (노래·뮤비·화면 녹화)'],['mr','반주 (MR)'],['lyr','가사 (텍스트 파일)'],['skip','사용 안 함']].map(([v,l])=>'<option value="'+v+'"'+(r.role===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'
   +((r.role==='mr'||r.role==='lyr')&&O.length>1?'<select class="inp" data-i="'+i+'" data-k="to" style="width:100%;margin-top:6px">'+O.map((o,j)=>'<option value="'+j+'"'+(r.to===j?' selected':'')+'>→ '+esc(o.f.name)+'의 '+(r.role==='mr'?'반주':'가사')+'</option>').join('')+'</select>':'')+'</div>').join('')};
  guess();draw();$('#fsOv').classList.add('on');
+ ['#fsV','#fsA','#fsT'].forEach(id=>{$(id).onchange=e=>{const add=[...e.target.files];e.target.value='';add.forEach(f=>{if(!R.some(r=>r.f.name===f.name&&r.f.size===f.size))R.push(mk(f))});guess();draw()}});
+ if(!R.length)$('#fsL').innerHTML='<p style="margin:0;color:#d3dce8">아래 버튼으로 파일을 골라 주세요. 영상은 갤러리에서 톡톡 눌러 여러 개 고를 수 있어요.</p>';
  $('#fsL').onchange=e=>{const el=e.target,r=R[+el.dataset.i];if(!r)return;if(el.dataset.k==='role'){r.role=el.value;guess()}else r.to=+el.value;draw()};
  const done=v=>{$('#fsOv').classList.remove('on');ok(v)};$('#fsNo').onclick=()=>done(null);
  $('#fsGo').onclick=async()=>{const O=origs();if(!O.length){status('원곡으로 고른 파일이 없어요. 노래나 영상 하나는 「원곡」으로 골라 주세요.',true);return}
