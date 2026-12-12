@@ -228,7 +228,8 @@ function lyrics(k){if(k===curPhr)return;curPhr=k;
 
 let USER=[];try{USER=JSON.parse(localStorage.getItem('kb-user-songs')||'[]')}catch(e){}
 const ALL=()=>USER.slice().reverse().concat(SONGS);
-function saveUser(){try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
+async function keep(){try{if(navigator.storage&&navigator.storage.persist){if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}}catch(e){}return false}
+function saveUser(){keep();try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
 function songs(){const box=$('#songs');box.querySelectorAll('.chip').forEach(c=>c.remove());box.insertAdjacentHTML('beforeend',ALL().map(s=>'<button class="chip" data-id="'+s.id+'" aria-pressed="'+(s===song)+'">'+esc(s.title)+'<small>'+s.sub+'</small></button>').join(''))}
 
 function detect(b,sr,thr=.5,rmin=.012){const n=b.length;let r=0;for(let i=0;i<n;i++)r+=b[i]*b[i];if(Math.sqrt(r/n)<rmin)return -1;
@@ -434,7 +435,7 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
    item('가장 약한 구간: '+(w+1)+'번째 소절','정확도 '+Math.round(wa*100)+'% — 「'+esc(txt.slice(0,40))+'」. 이 부분만 반복해서 불러 보세요.','<button data-ph="'+w+'">이 구간만 연습하기</button>')}}
  if(!out.length)item('크게 고칠 점이 없어요','음정과 박자가 안정적이에요. 키를 하나 올리거나 템포를 빠르게 해서 도전해 보세요.',trB('high'));
  return '<h3>보완할 점</h3>'+out.join('')}
-songs();prep();
+songs();prep();if(USER.length)keep();
 try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
 </script>
