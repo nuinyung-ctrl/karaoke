@@ -6,7 +6,7 @@
 <title>노래방 음정 채점기</title>
 <meta name="claude:search" content="노래방 기계처럼 마이크로 부른 노래의 음정을 실시간으로 잡아 목표 멜로디 막대와 비교하고 점수를 매기는 웹 프로그램입니다. 어두운 노래방 화면에 멜로디 막대가 흐르고, 내 목소리 음정이 선으로 그려지며 가사 자리에 계이름이 색칠됩니다. 튜너, 키 조절, 템포 조절, 가이드 멜로디, 녹음 파일 채점 기능이 있습니다. 노래방 점수 기계, 음정 연습기, 보컬 튜너.">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#130b2e">
+<meta name="theme-color" content="#0e1a2b">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,9 +16,9 @@
 /* VOICE: 밤의 노래방 — 신나지만 정확한 계기판
    IDEA: 노래방 기계 화면 + 보컬 튜너 계기
    PICTURE: 흐르는 멜로디 막대와 내 음정 선이 그려지는 큰 스테이지
-   COLOUR and TYPE: 짙은 보라 무대, 핫핑크 주색, 민트 정답색, 금색 포인트 / Do Hyeon + Noto Sans KR
+   COLOUR and TYPE: 짙은 남색 무대, 파랑 주색, 노랑 진행색, 초록 정답색, 회색 오답 / Do Hyeon + Noto Sans KR
    LAYOUT: 위 스테이지(+튜너), 아래 조작판, 결과는 무대 위 점수판 */
-:root{color-scheme:light dark;--bg:light-dark(#f3f0fa,#0b0718);--ink:light-dark(#1b1430,#efeaff);--mut:light-dark(#5e5677,#a79fc4);--card:light-dark(#ffffff,#171030);--line:light-dark(#ddd6ee,#2c2350);--stage:#130b2e;--mag:#ff3d8b;--mint:#3ee0a0;--gold:#ffd23e;--red:#ff5a6e}
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#0a0f16);--ink:light-dark(#14202e,#e8eef5);--mut:light-dark(#566476,#9aa8ba);--card:light-dark(#ffffff,#111a26);--line:light-dark(#d5dde7,#233246);--stage:#0e1a2b;--mag:#2f7dff;--mint:#3ee0a0;--gold:#ffd23e;--red:#8b98aa}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -45,20 +45,20 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
 <style>
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}
 @media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
-.screen{position:relative;background:radial-gradient(120% 90% at 70% 0%,#2a1466 0%,var(--stage) 55%,#08051a 100%);border-radius:20px;overflow:hidden;color:#fff;box-shadow:0 18px 50px -20px #3a1a8a}
+.screen{position:relative;background:radial-gradient(120% 90% at 70% 0%,#16365c 0%,var(--stage) 55%,#070d16 100%);border-radius:20px;overflow:hidden;color:#fff;box-shadow:0 18px 50px -20px #0f2a4a}
 .fig{position:relative;height:clamp(280px,48vh,480px)}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%}
 .bgm{position:absolute;inset:0;z-index:0;overflow:hidden}
 .bgm img,.bgm video{width:100%;height:100%;object-fit:cover;display:block}
-.bgm:not(:empty)::after{content:"";position:absolute;inset:0;background:linear-gradient(#0b0620aa,#0b062066 40%,#0b0620cc)}
+.bgm:not(:empty)::after{content:"";position:absolute;inset:0;background:linear-gradient(#081320aa,#08132066 40%,#081320cc)}
 .fig,.lyr{position:relative;z-index:1}
-.hud{z-index:2;position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-size:14px;color:#cfc6f0}
+.hud{z-index:2;position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-size:14px;color:#b9c6d6}
 .hud b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:24px;color:#fff;line-height:1.1}
 .live{text-align:right}.live b{color:var(--gold);font-size:clamp(28px,4vw,40px)}
 .skip{position:absolute;right:14px;bottom:118px;z-index:3;background:#000a;color:#fff;border:1px solid #fff6;border-radius:999px;font-weight:700}
 .lyr{padding:12px 16px 18px;background:linear-gradient(#0000,#0007);min-height:104px}
 .ln{font-family:"Do Hyeon",sans-serif;font-size:clamp(26px,4.4vw,40px);line-height:1.25;display:flex;flex-wrap:wrap;gap:.08em .32em;justify-content:center}
-.ln span{--p:0%;background:linear-gradient(90deg,var(--mag) var(--p),#fff var(--p));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000a)}
+.ln span{--p:0%;background:linear-gradient(90deg,var(--gold) var(--p),#fff var(--p));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000a)}
 .ln.next{font-size:clamp(18px,3vw,26px);opacity:.55;margin-top:4px}
 .ln.next span{background:none;color:#fff}
 </style>
@@ -102,7 +102,7 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
 .ftab[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .ftab small{opacity:.7;margin-left:4px}
 .empty{color:var(--mut);margin:0;font-size:15px}
-#mnL button.danger{background:#ff5a6e}#mnL button.on::before{content:"✓ "}
+#mnL button.danger{background:#8b98aa}#mnL button.on::before{content:"✓ "}
 #mnL input{font:inherit;font-size:16px;min-height:46px;border-radius:12px;border:0;padding:8px 12px}
 .chip[aria-pressed=true]{background:var(--mag);border-color:var(--mag);color:#fff}
 .chip small{display:block;font-size:13px;opacity:.75}
@@ -123,7 +123,7 @@ label.btn{position:relative;display:inline-flex;align-items:center}
 details{border-top:1px solid var(--line);padding-top:10px}details[open]{display:grid;gap:14px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut);font-weight:500}
 .main2{background:var(--mint);border-color:var(--mint);color:#08251a;font-weight:700}
-.tap{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:8;background:var(--gold);border:0;color:#2a1a00;font-size:22px;font-weight:700;padding:18px 34px;border-radius:999px;box-shadow:0 10px 30px #0008}
+.tap{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:8;background:var(--gold);border:0;color:#1d1a00;font-size:22px;font-weight:700;padding:18px 34px;border-radius:999px;box-shadow:0 10px 30px #0008}
 .tips{font-size:14px;color:var(--mut);margin:0;padding-left:18px}
 </style>
 <section class="band" style="padding-top:0"><div class="wrap panel">
@@ -193,39 +193,39 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 25</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 26</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
 
 <style>
-.ov{position:fixed;inset:0;background:#05031099;display:none;place-items:center;padding:16px;z-index:9}
+.ov{position:fixed;inset:0;background:#03070d99;display:none;place-items:center;padding:16px;z-index:9}
 .ov.on{display:grid}
-.res{background:radial-gradient(120% 90% at 50% 0%,#2a1466,var(--stage));color:#fff;border-radius:24px;padding:28px 24px;width:min(460px,100%);text-align:center;box-shadow:0 30px 80px #000a}
+.res{background:radial-gradient(120% 90% at 50% 0%,#16365c,var(--stage));color:#fff;border-radius:24px;padding:28px 24px;width:min(460px,100%);text-align:center;box-shadow:0 30px 80px #000a}
 .res .n{font-family:"Do Hyeon",sans-serif;font-size:clamp(84px,22vw,120px);line-height:1;color:var(--gold);text-shadow:0 0 30px #ffd23e66;font-variant-numeric:tabular-nums}
 .res p{margin:6px 0}
 .res .msg{font-size:20px;font-weight:700}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
 .stats div{background:#ffffff14;border-radius:12px;padding:8px}
 .stats b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-.stats span{font-size:13px;color:#cfc6f0}
+.stats span{font-size:13px;color:#b9c6d6}
 .blocks{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:4px 0 16px}
 .blocks i{width:12px;height:16px;border-radius:3px}
 .res{max-height:92vh;overflow:auto}
 .fb{text-align:left;display:grid;gap:10px;margin:0 0 16px}
 .fb h3{font-size:17px;margin:4px 0 0;color:var(--gold);font-weight:700}
 .fb div{background:#ffffff12;border-radius:14px;padding:12px}
-.fb b{display:block;font-size:16px}.fb p{margin:4px 0 8px;font-size:14px;color:#ddd5fa}
+.fb b{display:block;font-size:16px}.fb p{margin:4px 0 8px;font-size:14px;color:#d3dce8}
 .fb button{min-height:40px;padding:6px 14px;font-size:15px;margin:0}
 .res button{background:var(--mag);border:0;color:#fff;font-weight:700;margin:4px}
 .res button.alt{background:#ffffff22}
 </style>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="채점 결과"><div class="res">
-  <p style="color:#cfc6f0" id="rSong"></p>
+  <p style="color:#b9c6d6" id="rSong"></p>
   <div class="n" id="rN">0</div>
   <p class="msg" id="rMsg"></p>
   <div class="stats"><div><b id="rP">—</b><span>음정 정확도</span></div><div><b id="rC">—</b><span>소리 낸 비율</span></div><div><b id="rBest">—</b><span>이 노래 최고 점수</span></div><div><b id="rK">—</b><span>키 · 템포</span></div></div>
-  <p style="font-size:13px;color:#cfc6f0;margin-bottom:4px">음표별 정확도 (민트 좋음 · 노랑 보통 · 빨강 아쉬움)</p>
+  <p style="font-size:13px;color:#b9c6d6;margin-bottom:4px">음표별 정확도 (민트 좋음 · 노랑 보통 · 빨강 아쉬움)</p>
   <div class="blocks" id="rBlocks"></div>
   <div class="fb" id="rFb"></div>
   <button id="again">다시 부르기</button><button class="alt" id="close">닫기</button>
@@ -234,30 +234,30 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <style>
 .trim{text-align:left}.trim h3{margin:0 0 10px;font-size:20px}
 .trim video{width:100%;max-height:38vh;border-radius:12px;background:#000;display:block}
-.trim label{display:block;margin-top:12px;font-size:15px;color:#ddd5fa}
+.trim label{display:block;margin-top:12px;font-size:15px;color:#d3dce8}
 .trim label b{float:right;color:#fff;font-variant-numeric:tabular-nums}
 .trim input[type=range]{width:100%;height:36px;accent-color:var(--mag)}
 .trim .acts{display:grid;gap:8px;margin-top:14px}.trim .acts button{margin:0}
 </style>
 <div class="ov" id="mnOv" role="dialog" aria-modal="true" aria-label="메뉴"><div class="res trim">
-  <h3 class="disp" id="mnT"></h3><p id="mnP" style="color:#ddd5fa;font-size:14px;margin:-4px 0 10px"></p>
+  <h3 class="disp" id="mnT"></h3><p id="mnP" style="color:#d3dce8;font-size:14px;margin:-4px 0 10px"></p>
   <div class="acts" id="mnL"></div>
 </div></div>
 <div class="ov" id="fsOv" role="dialog" aria-modal="true" aria-label="파일 정리"><div class="res trim">
   <h3 class="disp">고른 파일이 각각 뭔지 알려 주세요</h3>
-  <p style="color:#ddd5fa;font-size:14px;margin:0 0 10px">파일 이름을 보고 미리 골라 뒀어요. 틀린 것만 바꾸세요. 원곡 하나가 노래 한 곡이 돼요.</p>
+  <p style="color:#d3dce8;font-size:14px;margin:0 0 10px">파일 이름을 보고 미리 골라 뒀어요. 틀린 것만 바꾸세요. 원곡 하나가 노래 한 곡이 돼요.</p>
   <div id="fsL" style="display:grid;gap:10px;max-height:55vh;overflow:auto"></div>
   <div class="acts"><button id="fsGo">이대로 넣기</button><button id="fsNo" class="alt">취소</button></div>
 </div></div>
 <div class="ov" id="spOv" role="dialog" aria-modal="true" aria-label="노래 나누기"><div class="res trim">
   <h3 class="disp" id="spT"></h3>
-  <p style="color:#ddd5fa;font-size:15px;margin:0 0 8px">곡 사이의 조용한 틈을 기준으로 찾았어요. 나누면 곡마다 따로 부르고 따로 점수가 나와요.</p>
+  <p style="color:#d3dce8;font-size:15px;margin:0 0 8px">곡 사이의 조용한 틈을 기준으로 찾았어요. 나누면 곡마다 따로 부르고 따로 점수가 나와요.</p>
   <ol id="spL" style="margin:0 0 6px;padding-left:22px;line-height:1.8;font-variant-numeric:tabular-nums"></ol>
   <div class="acts"><button id="spYes"></button><button id="spNo" class="alt">한 곡으로 두기</button></div>
 </div></div>
 <div class="ov" id="edOv" role="dialog" aria-modal="true" aria-label="가사 고치기"><div class="res trim">
   <h3 class="disp">가사 고치기</h3>
-  <p style="color:#ddd5fa;font-size:14px;margin:0 0 10px">틀린 글자를 고치세요. 줄을 비우면 그 줄은 지워져요. 왼쪽 시간은 그 줄이 나오는 때예요.</p>
+  <p style="color:#d3dce8;font-size:14px;margin:0 0 10px">틀린 글자를 고치세요. 줄을 비우면 그 줄은 지워져요. 왼쪽 시간은 그 줄이 나오는 때예요.</p>
   <div id="edL" style="display:grid;gap:6px;max-height:52vh;overflow:auto"></div>
   <div class="acts"><button id="edSave">저장</button><button id="edCancel" class="alt">취소</button></div>
 </div></div>
@@ -368,7 +368,7 @@ function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}c
 function tally(){let f=0,v=0,gd=0;notes.forEach(n=>{f+=n.f;v+=n.v;gd+=n.g});const p=v?gd/v:0,c=f?v/f:0;return{p,c,s:f?Math.round(100*(.8*p+.2*c)):0}}
 const diff=(m,t)=>fold?((m-t+6)%12+12)%12-6:m-t;
 const sc=c=>c<=40?1:c>=140?0:1-(c-40)/100;
-const col=a=>a>=.75?'#3ee0a0':a>=.45?'#ffd23e':'#ff5a6e';
+const col=a=>a>=.75?'#3ee0a0':a>=.45?'#ffd23e':'#8b98aa';
 
 function loop(){requestAnimationFrame(loop);an.getFloatTimeDomainData(buf);const f=detect(buf,ac.sampleRate);let m=null;
  if(f>0){smooth.push(69+12*Math.log2(f/440));if(smooth.length>3)smooth.shift();const s=[...smooth].sort((a,b)=>a-b);m=s[s.length>>1]}else smooth.length=0;
@@ -401,16 +401,16 @@ function draw(t,now){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;g.set
  const top=56,bh=H-top-8,L=hi-lo+1,lh=bh/L,Y=m=>top+bh-(m-lo+.5)*lh,pps=W/5.5,ph=W*.25;
  for(let k=lo;k<=hi;k++){const y=Y(k);if([1,3,6,8,10].includes(k%12)){g.fillStyle='#0000002e';g.fillRect(0,y-lh/2,W,lh)}
   if(k%12===0){g.fillStyle='#ffffff26';g.fillRect(0,y+lh/2-1,W,1);g.fillStyle='#ffffff80';g.font='12px "Noto Sans KR"';g.fillText('도'+(Math.floor(k/12)-1),6,y+4)}}
- const gr=g.createLinearGradient(ph-30,0,ph+2,0);gr.addColorStop(0,'#ff3d8b00');gr.addColorStop(1,'#ff3d8b55');g.fillStyle=gr;g.fillRect(ph-30,top,32,bh);g.fillStyle='#ff3d8b';g.fillRect(ph-1,top,2,bh);
+ const gr=g.createLinearGradient(ph-30,0,ph+2,0);gr.addColorStop(0,'#ffd23e00');gr.addColorStop(1,'#ffd23e55');g.fillStyle=gr;g.fillRect(ph-30,top,32,bh);g.fillStyle='#ffd23e';g.fillRect(ph-1,top,2,bh);
  const bhh=Math.max(6,Math.min(lh*.8,22));
  notes.forEach(n=>{const x=ph+(n.s-t)*pps,w=Math.max(4,n.len*pps-4);if(x>W||x+w<0)return;const y=Y(n.m)-bhh/2;
-  if(n.s+n.len<=t){g.fillStyle=col(n.f?n.g/n.f:0)}else if(n.s<=t){g.fillStyle='#fff';g.shadowColor='#ff3d8b';g.shadowBlur=14}else g.fillStyle='#ffffff8c';
+  if(n.s+n.len<=t){g.fillStyle=col(n.f?n.g/n.f:0)}else if(n.s<=t){g.fillStyle='#fff';g.shadowColor='#ffd23e';g.shadowBlur=14}else g.fillStyle='#ffffff8c';
   rr(x,y,w,bhh,bhh/2);g.fill();g.shadowBlur=0;
-  if(n.s<=t&&n.s+n.len>t){g.fillStyle='#ff3d8b';rr(x,y,Math.max(0,ph-x),bhh,bhh/2);g.fill()}});
+  if(n.s<=t&&n.s+n.len>t){g.fillStyle='#ffd23e';rr(x,y,Math.max(0,ph-x),bhh,bhh/2);g.fill()}});
  g.lineWidth=4;g.lineCap='round';
  for(let i=1;i<hist.length;i++){const a=hist[i-1],b=hist[i];if(a.m==null||b.m==null||Math.abs(a.m-b.m)>1||b.ct-a.ct>.08)continue;
-  g.strokeStyle=b.ok===true?'#3ee0a0':b.ok===false?'#ff7aa8':'#8fd8ff';g.beginPath();g.moveTo(ph-(now-a.ct)*pps,Y(Math.max(lo-.5,Math.min(hi+.5,a.m))));g.lineTo(ph-(now-b.ct)*pps,Y(Math.max(lo-.5,Math.min(hi+.5,b.m))));g.stroke()}
- const last=hist[hist.length-1];if(last&&last.m!=null){g.fillStyle=last.ok===false?'#ff7aa8':last.ok?'#3ee0a0':'#8fd8ff';g.shadowColor=g.fillStyle;g.shadowBlur=16;g.beginPath();g.arc(ph,Y(Math.max(lo-.5,Math.min(hi+.5,last.m))),7,0,7);g.fill();g.shadowBlur=0}
+  g.strokeStyle=b.ok===true?'#3ee0a0':b.ok===false?'#ffb020':'#8fd8ff';g.beginPath();g.moveTo(ph-(now-a.ct)*pps,Y(Math.max(lo-.5,Math.min(hi+.5,a.m))));g.lineTo(ph-(now-b.ct)*pps,Y(Math.max(lo-.5,Math.min(hi+.5,b.m))));g.stroke()}
+ const last=hist[hist.length-1];if(last&&last.m!=null){g.fillStyle=last.ok===false?'#ffb020':last.ok?'#3ee0a0':'#8fd8ff';g.shadowColor=g.fillStyle;g.shadowBlur=16;g.beginPath();g.arc(ph,Y(Math.max(lo-.5,Math.min(hi+.5,last.m))),7,0,7);g.fill();g.shadowBlur=0}
  if(playing&&t<0&&mode==='mic'){g.fillStyle='#ffd23e';g.font='96px "Do Hyeon"';g.textAlign='center';g.fillText(Math.ceil(-t/beat),W/2,H/2+30);g.textAlign='start'}
  if(!playing&&!ac){g.fillStyle='#ffffffb0';g.font='18px "Noto Sans KR"';g.textAlign='center';g.fillText('▶ 시작을 누르면 4박 카운트 후 반주가 나와요',W/2,top+bh/2);g.textAlign='start'}}
 
@@ -672,7 +672,7 @@ function askFiles(fs){return new Promise(ok=>{const strip=n=>n.replace(/\.[^.]+$
  const R=fs.map(f=>{const n=f.name,t=/^text|\.txt$/i.test(f.type+' '+n)?'lyr':/\b(mr|inst(rumental)?|karaoke|off ?vocal)\b|반주|노래방/i.test(n)?'mr':String(f.type).startsWith('audio')||String(f.type).startsWith('video')?'orig':'skip';return{f,role:t,to:0}});
  const origs=()=>R.filter(r=>r.role==='orig');
  const guess=()=>{const O=origs();R.forEach((r,i)=>{if(r.role==='mr'||r.role==='lyr'){let bi=0,bv=-1;O.forEach((o,j)=>{const v=sim(strip(o.f.name),strip(r.f.name));if(v>bv){bv=v;bi=j}});r.to=O.length?bi:0}})};
- const draw=()=>{const O=origs();$('#fsL').innerHTML=R.map((r,i)=>'<div style="background:#ffffff12;border-radius:12px;padding:10px"><b style="float:none;display:block;font-size:14px;overflow-wrap:anywhere">'+esc(r.f.name)+' <span style="color:#cfc6f0;font-weight:400">· '+(r.f.size/1048576).toFixed(1)+'MB</span></b>'
+ const draw=()=>{const O=origs();$('#fsL').innerHTML=R.map((r,i)=>'<div style="background:#ffffff12;border-radius:12px;padding:10px"><b style="float:none;display:block;font-size:14px;overflow-wrap:anywhere">'+esc(r.f.name)+' <span style="color:#b9c6d6;font-weight:400">· '+(r.f.size/1048576).toFixed(1)+'MB</span></b>'
   +'<select class="inp" data-i="'+i+'" data-k="role" style="width:100%;margin-top:6px">'+[['orig','원곡 (노래·뮤비·화면 녹화)'],['mr','반주 (MR)'],['lyr','가사 (텍스트 파일)'],['skip','사용 안 함']].map(([v,l])=>'<option value="'+v+'"'+(r.role===v?' selected':'')+'>'+l+'</option>').join('')+'</select>'
   +((r.role==='mr'||r.role==='lyr')&&O.length>1?'<select class="inp" data-i="'+i+'" data-k="to" style="width:100%;margin-top:6px">'+O.map((o,j)=>'<option value="'+j+'"'+(r.to===j?' selected':'')+'>→ '+esc(o.f.name)+'의 '+(r.role==='mr'?'반주':'가사')+'</option>').join('')+'</select>':'')+'</div>').join('')};
  guess();draw();$('#fsOv').classList.add('on');
@@ -759,7 +759,7 @@ longPress($('#folds'),'.ftab',el=>{const f=FOLD.find(x=>x.id===el.dataset.f);if(
 $('#folds').onclick=e=>{const b=e.target.closest('.ftab');if(lpFired){lpFired=false;return}if(!b)return;if(b.dataset.f==='+'){newFolder(null);return}curF=b.dataset.f;songs()};
 $('#hideBtn').onclick=()=>{if(playing||!SONGS.includes(song))return;const t=song.title;HID.push(song.id);try{localStorage.setItem('kb-hidden',JSON.stringify(HID))}catch(e){}song=ALL()[0]||SONGS.find(x=>!HID.includes(x.id))||SONGS[0];songs();prep();if(!ac)draw(-1.5,0);status('「'+t+'」을 목록에서 지웠어요. 「지운 기본 노래 되살리기」로 언제든 다시 꺼낼 수 있어요.')};
 $('#unhideBtn').onclick=()=>{HID=[];try{localStorage.removeItem('kb-hidden')}catch(e){}songs();prep();status('기본 노래를 다시 보이게 했어요.')};
-$('#editBtn').onclick=()=>{if(!song.lyr)return;$('#edL').innerHTML=song.lyr.map((l,i)=>'<label style="display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:center;margin:0"><b style="float:none;font-size:13px;color:#cfc6f0">'+mmss(l.t)+'</b><input class="inp" data-i="'+i+'" value="'+esc(l.x)+'" style="min-height:40px;width:100%"></label>').join('');$('#edOv').classList.add('on')};
+$('#editBtn').onclick=()=>{if(!song.lyr)return;$('#edL').innerHTML=song.lyr.map((l,i)=>'<label style="display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:center;margin:0"><b style="float:none;font-size:13px;color:#b9c6d6">'+mmss(l.t)+'</b><input class="inp" data-i="'+i+'" value="'+esc(l.x)+'" style="min-height:40px;width:100%"></label>').join('');$('#edOv').classList.add('on')};
 $('#edCancel').onclick=()=>$('#edOv').classList.remove('on');
 $('#edSave').onclick=()=>{const v=[...document.querySelectorAll('#edL input')].map(x=>({i:+x.dataset.i,x:x.value.trim()}));song.lyr=v.filter(o=>o.x).map(o=>({x:o.x.slice(0,120),t:song.lyr[o.i].t}));saveUser();$('#edOv').classList.remove('on');curPhr=-2;prep();status('가사를 저장했어요.')};
 $('#reAll').onclick=async()=>{const ks=[...new Set(USER.filter(u=>u.audio).map(u=>u.srcId||u.id))];if(!ks.length){status('다시 만들 내 노래가 없어요.',true);return}lock(true);let n=0;
