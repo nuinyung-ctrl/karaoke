@@ -55,6 +55,7 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
 .hud{z-index:2;position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;font-size:14px;color:#cfc6f0}
 .hud b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:24px;color:#fff;line-height:1.1}
 .live{text-align:right}.live b{color:var(--gold);font-size:clamp(28px,4vw,40px)}
+.skip{position:absolute;right:14px;bottom:118px;z-index:3;background:#000a;color:#fff;border:1px solid #fff6;border-radius:999px;font-weight:700}
 .lyr{padding:12px 16px 18px;background:linear-gradient(#0000,#0007);min-height:104px}
 .ln{font-family:"Do Hyeon",sans-serif;font-size:clamp(26px,4.4vw,40px);line-height:1.25;display:flex;flex-wrap:wrap;gap:.08em .32em;justify-content:center}
 .ln span{--p:0%;background:linear-gradient(90deg,var(--mag) var(--p),#fff var(--p));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000a)}
@@ -66,6 +67,7 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
   <div class="bgm" id="bgm"></div>
   <div class="fig" id="fig"><canvas id="cv"></canvas></div>
   <div class="hud"><div><b id="hTitle">작은 별</b><span id="hSub"></span></div><div class="live"><span>현재 점수</span><b id="hScore">—</b></div></div>
+  <button id="skip" class="skip" hidden>전주 건너뛰기 ▶▶</button>
   <div class="lyr"><div class="ln" id="l1"></div><div class="ln next" id="l2"></div></div>
 </div>
 
@@ -287,7 +289,10 @@ async function mic(){await ensure();if(micSrc)return true;
 function tone(f,at,len,vol,type,dest){const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.value=f;gg.gain.setValueAtTime(0,at);gg.gain.linearRampToValueAtTime(vol,at+.015);gg.gain.setValueAtTime(vol,Math.max(at+.02,at+len-.05));gg.gain.linearRampToValueAtTime(0,at+len);o.connect(gg).connect(dest);o.start(at);o.stop(at+len+.02)}
 const hz=m=>440*2**((m-69)/12);
 
-function cutOf(s,dur){const f=s.list[0],l=s.list[s.list.length-1];return{s:Math.max(0,f.b-3),e:Math.min(dur,l.b+l.d+2)}}
+function cutOf(s,ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
+ for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
+ const th=Math.max(.003,pk*.03);let a=0,z=r.length-1;while(a<r.length&&r[a]<th)a++;while(z>a&&r[z]<th)z--;
+ return{s:Math.max(0,a*.05-.3),e:Math.min(ab.duration,(z+1)*.05+.8)}}
 function begin(t0,lead,ab,c){hist=[];idx=0;playing=true;T0=t0;
  if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(c?t0+c.s:t0,c?c.s:(song.off||0));songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration}
  guideG=ac.createGain();guideG.gain.value=guide?1:0;guideG.connect(ac.destination);
@@ -298,7 +303,7 @@ function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.que
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
- mvStop();
+ mvStop();$('#skip').hidden=true;
  if(fileSrc){try{fileSrc.stop()}catch(e){}fileSrc.disconnect();fileSrc=null;if(micSrc)micSrc.connect(an)}
  lock(false);if(finish)result();prep()}
 
@@ -318,6 +323,7 @@ function loop(){requestAnimationFrame(loop);an.getFloatTimeDomainData(buf);const
   else{let k=phr.findIndex(p=>{const l=notes[p[1]-1];return l.s+l.len>t});if(k<0)k=phr.length-1;lyrics(k);
   document.querySelectorAll('#l1 span').forEach(sp=>{const n=notes[+sp.dataset.i];sp.style.setProperty('--p',Math.max(0,Math.min(1,(t-n.s)/n.len))*100+'%')})}
   if(frame%15===0)mvSync();
+  {const f=notes[0],show=!!(songSrc&&song.audio&&f&&t<f.s-5);if(show!==!$('#skip').hidden)$('#skip').hidden=!show}
   if(++frame%10===0){const r=tally();$('#hScore').textContent=r.s||'—'}
   if(t>songEnd+.4)stop(true)}
  let dm=null;if(m!=null){if(cur&&fold)dm=cur.m+diff(m,cur.m);else if(fold){const c=(lo+hi)/2;dm=c+(((m-c+6)%12+12)%12-6)}else dm=m}
@@ -362,7 +368,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  [72,76,79,84].forEach((m,i)=>tone(hz(m),ac.currentTime+.1+i*.1,i===3?.5:.12,.15,'square',ac.destination))}
 
 async function startSong(){if(playing||syncing)return;{const v=$('#bgm video');if(v)v.play().catch(()=>{})}if(!await mic())return;$('.screen').scrollIntoView({behavior:'smooth',block:'start'});mode='mic';prep();
- if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off==null&&song.list&&song.list.length?cutOf(song,b.duration):null;begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
+ if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off==null?cutOf(song,b):null;begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
  else{begin(ac.currentTime+.2+4*beat,4);status('4박 뒤에 시작해요!')}}
 $('#go').onclick=()=>{if(syncing){endSync();return}if(playing){stop(false);status('정지했어요.');return}startSong()};
 $('#micBtn').onclick=async()=>{if(await mic())status('튜너가 켜졌어요. 아무 음이나 길게 내 보세요.')};
@@ -523,6 +529,8 @@ $('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)retu
  if(String(f.type).startsWith('video')){tFile=f;tUrl=URL.createObjectURL(f);tv.src=tUrl;$('#bgOv').classList.add('on')}else setBg(f,null)};
 $('#bgDel').onclick=async()=>{showBg(null);try{localStorage.removeItem('kb-bg-range')}catch(e){}await idb('del','bg');status('기본 배경으로 돌렸어요.')};
 idb('get','bg').then(b=>{if(b)showBg(b,String(b.type).startsWith('video')?getRange():null)});
+$('#skip').onclick=()=>{if(!playing||!songSrc||!notes[0])return;const ab=songSrc.buffer,pos=Math.max(0,notes[0].s-3),now=ac.currentTime;
+ try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(now,pos);T0=now-pos;$('#skip').hidden=true;mvSync()};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}await idb('put',song.id,f);$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 songs();prep();if(USER.length)keep();
