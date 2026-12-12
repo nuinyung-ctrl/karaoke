@@ -315,7 +315,9 @@ function begin(t0,lead,ab,c){hist=[];idx=0;playing=true;T0=t0;
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
  for(let i=0;i<lead;i++)tone(i===0?1568:1046,T0-(lead-i)*beat,.06,.2,'square',ac.destination);
  lock(true)}
-function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
+let wl=null;async function awake(on){try{if(on){if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){await wl.release();wl=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(playing||syncing||$('#go').textContent==='분석 중…'))awake(true)});
+function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
@@ -434,7 +436,7 @@ $('#recBtn').onclick=async()=>{if(rec){const r=rec;rec=null;$('#recBtn').textCon
  if(playing)stop(false);if(!await mic())return;rec=[];lock(true);$('#recBtn').disabled=false;$('#go').disabled=true;$('#go').textContent='▶ 시작';$('#recBtn').textContent='■ 다 불렀어요';
  status('녹음 중… 목소리로만 불러 주세요. 다 부르면 「다 불렀어요」를 누르세요.')};
 $('#addFile').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if(!fl)return;if(playing)stop(false);await ensure();const micOk=await mic(); status('파일 여는 중…');let ab;try{ab=await ac.decodeAudioData(await fl.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요. MP3·M4A·MP4 파일로 해 주세요.',true);return}
- lock(true);$('#go').disabled=true;$('#go').textContent='분석 중…';
+ lock(true);$('#go').disabled=true;$('#go').textContent='분석 중…';status('분석 중이에요. 화면은 켜진 채로 두고, 다른 앱으로 넘어가지 말아 주세요.');
  try{const SR=16000,oc=new OfflineAudioContext(1,Math.ceil(ab.duration*SR),SR),src=oc.createBufferSource(),hp=oc.createBiquadFilter(),lp=oc.createBiquadFilter();
   hp.type='highpass';hp.frequency.value=160;lp.type='lowpass';lp.frequency.value=1000;src.buffer=ab;src.connect(hp).connect(lp).connect(oc.destination);src.start();
   const ch=(await oc.startRendering()).getChannelData(0);let g2=0;for(let i=0;i<ch.length;i+=7)g2+=ch[i]*ch[i];const rmin=Math.max(.004,Math.sqrt(g2/(ch.length/7))*.5);
