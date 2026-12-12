@@ -287,8 +287,9 @@ async function mic(){await ensure();if(micSrc)return true;
 function tone(f,at,len,vol,type,dest){const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.value=f;gg.gain.setValueAtTime(0,at);gg.gain.linearRampToValueAtTime(vol,at+.015);gg.gain.setValueAtTime(vol,Math.max(at+.02,at+len-.05));gg.gain.linearRampToValueAtTime(0,at+len);o.connect(gg).connect(dest);o.start(at);o.stop(at+len+.02)}
 const hz=m=>440*2**((m-69)/12);
 
-function begin(t0,lead,ab){hist=[];idx=0;playing=true;T0=t0;
- if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(t0,song.off||0);songEnd=song.off!=null?song.beats+.5:ab.duration}
+function cutOf(s,dur){const f=s.list[0],l=s.list[s.list.length-1];return{s:Math.max(0,f.b-3),e:Math.min(dur,l.b+l.d+2)}}
+function begin(t0,lead,ab,c){hist=[];idx=0;playing=true;T0=t0;
+ if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(c?t0+c.s:t0,c?c.s:(song.off||0));songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration}
  guideG=ac.createGain();guideG.gain.value=guide?1:0;guideG.connect(ac.destination);
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
  for(let i=0;i<lead;i++)tone(i===0?1568:1046,T0-(lead-i)*beat,.06,.2,'square',ac.destination);
@@ -361,7 +362,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  [72,76,79,84].forEach((m,i)=>tone(hz(m),ac.currentTime+.1+i*.1,i===3?.5:.12,.15,'square',ac.destination))}
 
 async function startSong(){if(playing||syncing)return;{const v=$('#bgm video');if(v)v.play().catch(()=>{})}if(!await mic())return;$('.screen').scrollIntoView({behavior:'smooth',block:'start'});mode='mic';prep();
- if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;begin(ac.currentTime+.3,0,b);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
+ if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off==null&&song.list&&song.list.length?cutOf(song,b.duration):null;begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
  else{begin(ac.currentTime+.2+4*beat,4);status('4박 뒤에 시작해요!')}}
 $('#go').onclick=()=>{if(syncing){endSync();return}if(playing){stop(false);status('정지했어요.');return}startSong()};
 $('#micBtn').onclick=async()=>{if(await mic())status('튜너가 켜졌어요. 아무 음이나 길게 내 보세요.')};
