@@ -136,6 +136,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   <details><summary>더 많은 기능 (가사 넣기 · 키 · 템포 · 튜너)</summary>
   <div class="row" id="mine" hidden>
     <div class="lab">선택한 내 노래</div>
+    <button id="renBtn">아래 칸의 제목으로 이름 바꾸기</button>
     <button id="lyrBtn">아래 칸의 가사로 바꾸기</button>
     <button id="syncBtn">가사 타이밍 맞추기</button>
     <label class="btn" id="reLab" hidden>원곡 다시 연결<input type="file" id="reFile" accept="audio/*,video/*"></label>
@@ -219,6 +220,12 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .trim input[type=range]{width:100%;height:36px;accent-color:var(--mag)}
 .trim .acts{display:grid;gap:8px;margin-top:14px}.trim .acts button{margin:0}
 </style>
+<div class="ov" id="spOv" role="dialog" aria-modal="true" aria-label="노래 나누기"><div class="res trim">
+  <h3 class="disp" id="spT"></h3>
+  <p style="color:#ddd5fa;font-size:15px;margin:0 0 8px">곡 사이의 조용한 틈을 기준으로 찾았어요. 나누면 곡마다 따로 부르고 따로 점수가 나와요.</p>
+  <ol id="spL" style="margin:0 0 6px;padding-left:22px;line-height:1.8;font-variant-numeric:tabular-nums"></ol>
+  <div class="acts"><button id="spYes"></button><button id="spNo" class="alt">한 곡으로 두기</button></div>
+</div></div>
 <div class="ov" id="bgOv" role="dialog" aria-modal="true" aria-label="배경 영상 고르기"><div class="res trim">
   <h3 class="disp">영상에서 배경으로 쓸 부분 고르기</h3>
   <video id="tv" playsinline muted></video>
@@ -368,7 +375,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  [72,76,79,84].forEach((m,i)=>tone(hz(m),ac.currentTime+.1+i*.1,i===3?.5:.12,.15,'square',ac.destination))}
 
 async function startSong(){if(playing||syncing)return;{const v=$('#bgm video');if(v)v.play().catch(()=>{})}if(!await mic())return;$('.screen').scrollIntoView({behavior:'smooth',block:'start'});mode='mic';prep();
- if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off==null?cutOf(song,b):null;begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
+ if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off!=null?null:song.seg?{s:song.seg.s,e:song.seg.e}:cutOf(song,b);begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
  else{begin(ac.currentTime+.2+4*beat,4);status('4박 뒤에 시작해요!')}}
 $('#go').onclick=()=>{if(syncing){endSync();return}if(playing){stop(false);status('정지했어요.');return}startSong()};
 $('#micBtn').onclick=async()=>{if(await mic())status('튜너가 켜졌어요. 아무 음이나 길게 내 보세요.')};
@@ -426,7 +433,12 @@ $('#addFile').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if
   const fr=[],sm=[],H=320;for(let i=0;i+1024<ch.length;i+=H){const f=detect(ch.subarray(i,i+1024),SR,.72,rmin);let m=null;
    if(f>0){sm.push(69+12*Math.log2(f/440));if(sm.length>5)sm.shift();m=[...sm].sort((a,b)=>a-b)[sm.length>>1]}else sm.length=0;fr.push({t:i/SR,m});
    if(fr.length%400===0){status('멜로디 분석 중… '+Math.round(100*i/ch.length)+'%');await new Promise(r=>setTimeout(r))}}
-  const s=addSong(fr,H/SR,true,{audio:true});if(s){s.beats=Math.max(s.beats,ab.duration);saveUser();cache[s.id]=ab;if(!await idb('put',s.id,fl))status('이 브라우저는 원곡 저장이 막혀 있어서, 새로고침하면 파일을 다시 골라야 해요.',true)}
+  const segs=findSongs(ab);let s=null;
+  if(segs.length>1&&await askSplit(segs)){const base=$('#nTitle').value.trim()||fl.name.replace(/\.[^.]+$/,'').slice(0,36),id0='u'+Date.now();$('#nLyr').value='';let first=null;
+   segs.forEach((g,i)=>{$('#nTitle').value=base;const x=addSong(fr.filter(p=>p.t>=g.s&&p.t<g.e),H/SR,true,{audio:true,seg:g,id:id0+'_'+i,title:base+' ('+(i+1)+')',srcId:i?id0+'_0':undefined});if(x){x.beats=g.e;if(!first)first=x}});
+   saveUser();s=first;if(s){song=s;songs();prep();cache[s.id]=ab;status(segs.length+'곡으로 나눴어요! 노래 목록에서 하나씩 부를 수 있어요. 가사는 곡마다 「더 많은 기능」에서 넣어 주세요.')}}
+  else{s=addSong(fr,H/SR,true,{audio:true});if(s){s.beats=Math.max(s.beats,ab.duration);saveUser();cache[s.id]=ab}}
+  if(s&&!await idb('put',s.id,fl))status('이 브라우저는 원곡 저장이 막혀 있어서, 새로고침하면 파일을 다시 골라야 해요.',true)
   lock(false);$('#go').disabled=false;if(s&&micOk)startSong()}
  finally{lock(false);$('#go').disabled=false}};
 $('#lyrBtn').onclick=()=>{if(!song.user)return;const ly=timeLyr(lyrLines(),song);if(!ly){status('위 가사 칸에 가사를 먼저 붙여 넣어 주세요.',true);return}song.lyr=ly;saveUser();$('#nLyr').value='';prep();status('가사를 넣었어요.'+(song.audio?' 타이밍이 엇나가면 「가사 타이밍 맞추기」를 눌러 보세요.':''))};
@@ -438,7 +450,7 @@ function tapNow(){if(!syncing)return;const L=song.lyr;L[si].t=Math.max(0,ac.curr
 function endSync(){syncing=false;if(songSrc){songSrc.onended=null;try{songSrc.stop()}catch(e){}songSrc=null}$('#tap').hidden=true;lock(false);saveUser();prep();
  status(si>=song.lyr.length?'가사 타이밍 저장 완료! ▶ 시작을 눌러 보세요.':si+'줄까지 타이밍을 저장했어요. 나머지 줄은 다시 맞추면 돼요.')}
 $('#tap').onclick=tapNow;document.addEventListener('keydown',e=>{if(syncing&&e.code==='Space'){e.preventDefault();tapNow()}});
-$('#del').onclick=()=>{if(!song.user||playing)return;USER=USER.filter(s=>s!==song);saveUser();idb('del',song.id);delete cache[song.id];status('「'+song.title+'」을 지웠어요.');song=SONGS[0];songs();prep();if(!ac)draw(-1.5,0)};
+$('#del').onclick=()=>{if(!song.user||playing)return;USER=USER.filter(s=>s!==song);saveUser();{const k=song.srcId||song.id;if(!USER.some(u=>(u.srcId||u.id)===k)){idb('del',k);delete cache[k]}}status('「'+song.title+'」을 지웠어요.');song=SONGS[0];songs();prep();if(!ac)draw(-1.5,0)};
 let base=SONGS[0];
 const TR={long:'롱톤',scale:'음계',leap:'도약',high:'고음 계단',beat:'박자'};
 function src(){return song.tr?base:song}
@@ -483,7 +495,7 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
  if(!out.length)item('크게 고칠 점이 없어요','음정과 박자가 안정적이에요. 키를 하나 올리거나 템포를 빠르게 해서 도전해 보세요.',trB('high'));
  return '<h3>보완할 점</h3>'+out.join('')}
 async function backup(lite){if(!USER.length){status('백업할 내 노래가 아직 없어요.',true);return}status('백업 파일 만드는 중…');
- const files=[],parts=[];for(const x of USER){if(x.audio&&!lite){const bl=await idb('get',x.id);if(bl){files.push({id:x.id,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}}}
+ const files=[],parts=[];const seen=new Set();for(const x of USER){const k=x.srcId||x.id;if(x.audio&&!lite&&!seen.has(k)){seen.add(k);const bl=await idb('get',k);if(bl){files.push({id:k,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}}}
  const js=new TextEncoder().encode(JSON.stringify({v:1,songs:USER,files})),hd=new Uint8Array(8);hd.set([75,82,75,49]);new DataView(hd.buffer).setUint32(4,js.length);
  const d=new Date(),nm='karaoke-backup-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.krk',f=new File([hd,js,...parts],nm,{type:'application/octet-stream'}),mb=(f.size/1048576).toFixed(1);
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'노래방 백업'});status((lite?'가벼운 ':'')+'백업 파일('+mb+'MB)을 보냈어요. 새 휴대폰에서 「백업 불러오기」로 열면 돼요.');return}}catch(e){if(e.name==='AbortError'){status('백업을 취소했어요.');return}}
@@ -492,7 +504,8 @@ async function backup(lite){if(!USER.length){status('백업할 내 노래가 아
 async function restore(fl){try{const ab=await fl.arrayBuffer(),dv=new DataView(ab);if(ab.byteLength<8||dv.getUint32(0)!==0x4B524B31)throw 0;
  const len=dv.getUint32(4),j=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,8,len)));let off=8+len;const map={};
  for(const f of j.files||[]){map[f.id]=new Blob([ab.slice(off,off+f.size)],{type:String(f.type)});off+=f.size}
- let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list)||USER.some(u=>u.id===x.id))continue;if(x.audio&&map[x.id])await idb('put',x.id,map[x.id]);USER.push(x);n++}
+ for(const k in map)if(typeof k==='string'&&/^u[\w]+$/.test(k))await idb('put',k,map[k]);
+ let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list)||USER.some(u=>u.id===x.id))continue;USER.push(x);n++}
  saveUser();songs();status(n?n+'곡을 불러왔어요! 노래 목록에서 바로 부를 수 있어요.':'새로 불러올 노래가 없어요. 이미 다 들어 있어요.')}
  catch(e){status('노래방 백업 파일이 아니거나 망가진 파일이에요.',true)}}
 let bgUrl=null,tFile=null,tUrl=null,mv=null,mvUrl=null,mvOn=load('kb-mv',1)===1;
@@ -531,8 +544,18 @@ $('#bgDel').onclick=async()=>{showBg(null);try{localStorage.removeItem('kb-bg-ra
 idb('get','bg').then(b=>{if(b)showBg(b,String(b.type).startsWith('video')?getRange():null)});
 $('#skip').onclick=()=>{if(!playing||!songSrc||!notes[0])return;const ab=songSrc.buffer,pos=Math.max(0,notes[0].s-3),now=ac.currentTime;
  try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(now,pos);T0=now-pos;$('#skip').hidden=true;mvSync()};
+function findSongs(ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
+ for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
+ const th=Math.max(.003,pk*.02),segs=[];let st=-1,q=0;
+ for(let k=0;k<=r.length;k++){const loud=k<r.length&&r[k]>=th;if(loud){if(st<0)st=k;q=0}else if(st>=0){q++;if(q>=30||k===r.length){segs.push({s:st*.05,e:(k-q+1)*.05});st=-1;q=0}}}
+ const m=[];for(const g of segs){const l=m[m.length-1];if(l&&(g.s-l.e<1.5||l.e-l.s<45||g.e-g.s<45)&&!(l.e-l.s>=45&&g.e-g.s>=45))l.e=g.e;else m.push({...g})}
+ return m.filter(g=>g.e-g.s>=20).map(g=>({s:Math.max(0,+(g.s-.3).toFixed(2)),e:Math.min(ab.duration,+(g.e+.8).toFixed(2))}))}
+function askSplit(segs){return new Promise(ok=>{$('#spT').textContent='이 영상에서 노래 '+segs.length+'곡을 찾았어요';$('#spYes').textContent=segs.length+'곡으로 나누기';
+ $('#spL').innerHTML=segs.map((g,i)=>'<li>'+mmss(g.s)+' ~ '+mmss(g.e)+' ('+mmss(g.e-g.s)+')</li>').join('');$('#spOv').classList.add('on');
+ const done=v=>{$('#spOv').classList.remove('on');ok(v)};$('#spYes').onclick=()=>done(true);$('#spNo').onclick=()=>done(false)})}
+$('#renBtn').onclick=()=>{const t=$('#nTitle').value.trim();if(!song.user)return;if(!t){status('아래 제목 칸에 새 이름을 먼저 적어 주세요.',true);return}song.title=t.slice(0,40);saveUser();$('#nTitle').value='';songs();prep();status('이름을 「'+song.title+'」로 바꿨어요.')};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
-$('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}await idb('put',song.id,f);$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
+$('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 songs();prep();if(USER.length)keep();
 try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
