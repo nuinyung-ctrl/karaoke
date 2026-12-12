@@ -154,6 +154,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <div class="step" title="템포"><button id="sD" aria-label="느리게">−</button><span id="sV">템포 100%</span><button id="sU" aria-label="빠르게">+</button></div>
     <button class="tog" id="gT" aria-pressed="true">가이드 멜로디</button>
     <button class="tog" id="oT" aria-pressed="true">옥타브 자동 맞춤</button>
+    <button class="tog" id="mrT" aria-pressed="true">목소리 줄이기 (MR 모드)</button>
   </div>
   <div class="row">
     <button id="recBtn">● 불러서 노래 만들기</button>
@@ -275,7 +276,7 @@ function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function prep(){const p=song.list?{notes:song.list.map(n=>({...n})),phr:song.phr,beats:song.beats}:parse(song.notes);notes=p.notes;phr=p.phr;const kk=song.audio?0:key,tp=song.audio?1:tempo;beat=60/(song.bpm*tp);
  notes.forEach(n=>{n.m=n.m0+kk;n.s=n.b*beat;n.len=n.d*beat;n.f=0;n.v=0;n.g=0;n.sd=0;n.sq=0;n.on=null});
  const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;if(typeof applyBg==='function'&&!playing)applyBg();$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);
- $('#hTitle').textContent=song.title;$('#hSub').textContent=song.audio?song.sub+' · 원곡 반주':song.sub+' · 키 '+(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%'}
+ $('#hTitle').textContent=song.title;$('#hSub').textContent=song.audio?song.sub+' · '+(mrOn?'목소리 줄임':'원곡'):song.sub+' · 키 '+(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%'}
 function lyrLine(k){if(k===curPhr)return;curPhr=k;const L=song.lyr;$('#l1').innerHTML=k>=0?'<span>'+esc(L[k].x)+'</span>':'';$('#l2').innerHTML=L[k+1]?'<span>'+esc(L[k+1].x)+'</span>':''}
 
 function lyrics(k){if(k===curPhr)return;curPhr=k;
@@ -305,12 +306,20 @@ async function mic(){await ensure();if(micSrc)return true;
 function tone(f,at,len,vol,type,dest){const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.value=f;gg.gain.setValueAtTime(0,at);gg.gain.linearRampToValueAtTime(vol,at+.015);gg.gain.setValueAtTime(vol,Math.max(at+.02,at+len-.05));gg.gain.linearRampToValueAtTime(0,at+len);o.connect(gg).connect(dest);o.start(at);o.stop(at+len+.02)}
 const hz=m=>440*2**((m-69)/12);
 
+let mrOn=load('kb-mr',1)===1,songIn=null,dryG=null,wetG=null;
+function songGraph(ab){songIn=ac.createGain();dryG=ac.createGain();wetG=ac.createGain();songIn.connect(dryG).connect(ac.destination);
+ if(ab.numberOfChannels>=2){const sp=ac.createChannelSplitter(2),mg=ac.createChannelMerger(2),side=ac.createGain(),mid=ac.createGain(),inv=ac.createGain(),lp=ac.createBiquadFilter(),hp=ac.createBiquadFilter(),a=ac.createGain(),b=ac.createGain(),c=ac.createGain(),d=ac.createGain(),mk=ac.createGain();
+  songIn.connect(sp);a.gain.value=.5;b.gain.value=-.5;c.gain.value=.5;d.gain.value=.5;inv.gain.value=-1;lp.type='lowpass';lp.frequency.value=150;hp.type='highpass';hp.frequency.value=7000;mk.gain.value=1.5;
+  sp.connect(a,0);sp.connect(b,1);a.connect(side);b.connect(side);sp.connect(c,0);sp.connect(d,1);c.connect(mid);d.connect(mid);mid.connect(lp);mid.connect(hp);
+  side.connect(mk);mk.connect(mg,0,0);mk.connect(inv);inv.connect(mg,0,1);[lp,hp].forEach(f=>{f.connect(mg,0,0);f.connect(mg,0,1)});mg.connect(wetG).connect(ac.destination)}
+ setMr()}
+function setMr(){if(!dryG)return;const st=songIn&&wetG.numberOfInputs&&songSrc&&songSrc.buffer&&songSrc.buffer.numberOfChannels>=2,w=mrOn&&st;dryG.gain.value=w?0:1;wetG.gain.value=w?1:0}
 function cutOf(s,ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
  for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
  const th=Math.max(.003,pk*.03);let a=0,z=r.length-1;while(a<r.length&&r[a]<th)a++;while(z>a&&r[z]<th)z--;
  return{s:Math.max(0,a*.05-.3),e:Math.min(ab.duration,(z+1)*.05+.8)}}
 function begin(t0,lead,ab,c){hist=[];idx=0;playing=true;T0=t0;
- if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(c?t0+c.s:t0,c?c.s:(song.off||0));songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration}
+ if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songGraph(ab);songSrc.connect(songIn);songSrc.start(c?t0+c.s:t0,c?c.s:(song.off||0));songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration}
  guideG=ac.createGain();guideG.gain.value=guide?1:0;guideG.connect(ac.destination);
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
  for(let i=0;i<lead;i++)tone(i===0?1568:1046,T0-(lead-i)*beat,.06,.2,'square',ac.destination);
@@ -319,7 +328,7 @@ let wl=null;async function awake(on){try{if(on){if(!wl&&navigator.wakeLock){wl=a
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(playing||syncing||$('#go').textContent==='분석 중…'))awake(true)});
 function lock(on){awake(on);$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
-function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}
+function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}try{if(dryG){dryG.disconnect();wetG.disconnect()}}catch(e){}songIn=dryG=wetG=null;
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
  mvStop();$('#skip').hidden=true;
  if(fileSrc){try{fileSrc.stop()}catch(e){}fileSrc.disconnect();fileSrc=null;if(micSrc)micSrc.connect(an)}
@@ -386,7 +395,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  [72,76,79,84].forEach((m,i)=>tone(hz(m),ac.currentTime+.1+i*.1,i===3?.5:.12,.15,'square',ac.destination))}
 
 async function startSong(){if(playing||syncing)return;{const v=$('#bgm video');if(v)v.play().catch(()=>{})}if(!await mic())return;$('.screen').scrollIntoView({behavior:'smooth',block:'start'});mode='mic';prep();
- if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off!=null?null:song.seg?{s:song.seg.s,e:song.seg.e}:cutOf(song,b);begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status('원곡 반주로 부르는 중 — 이어폰을 끼세요.')}
+ if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off!=null?null:song.seg?{s:song.seg.s,e:song.seg.e}:cutOf(song,b);begin(ac.currentTime+.3-(c?c.s:0),0,b,c);mvStart();status((mrOn&&b.numberOfChannels>=2?'목소리를 줄인 반주로':'원곡으로')+' 부르는 중 — 이어폰을 끼세요.'+(mrOn&&b.numberOfChannels<2?' (이 파일은 모노라서 목소리를 줄일 수 없어요)':''))}
  else{begin(ac.currentTime+.2+4*beat,4);status('4박 뒤에 시작해요!')}}
 $('#go').onclick=()=>{if(syncing){endSync();return}if(playing){stop(false);status('정지했어요.');return}startSong()};
 $('#micBtn').onclick=async()=>{if(await mic())status('튜너가 켜졌어요. 아무 음이나 길게 내 보세요.')};
@@ -525,6 +534,7 @@ let bgUrl=null,tFile=null,tUrl=null,mv=null,mvUrl=null,mvOn=load('kb-mv',1)===1,
 async function applyBg(){if(mv)return;const k=cvOn&&song.cover?'cover-'+song.id:'bg';if(k===shownBg)return;shownBg=k;const b=await idb('get',k);if(shownBg!==k)return;
  if(b)showBg(b,k==='bg'&&String(b.type).startsWith('video')?getRange():null);else if(k!=='bg'){shownBg='';const g=await idb('get','bg');showBg(g||null,g&&String(g.type).startsWith('video')?getRange():null)}else showBg(null);$('#bgDel').hidden=!(await idb('get','bg'))}
 $('#cvT').setAttribute('aria-pressed',cvOn);$('#cvT').onclick=e=>{cvOn=!cvOn;save('kb-cv',cvOn?1:0);e.currentTarget.setAttribute('aria-pressed',cvOn);shownBg='';applyBg()};
+$('#mrT').setAttribute('aria-pressed',mrOn);$('#mrT').onclick=e=>{mrOn=!mrOn;save('kb-mr',mrOn?1:0);e.currentTarget.setAttribute('aria-pressed',mrOn);setMr();if(song.audio)prep()};
 $('#mvT').setAttribute('aria-pressed',mvOn);$('#mvT').onclick=e=>{mvOn=!mvOn;save('kb-mv',mvOn?1:0);e.currentTarget.setAttribute('aria-pressed',mvOn);if(!mvOn)mvStop()};
 async function mvStart(){if(!mvOn||!song.audio||song.rec)return;const bl=await idb('get',song.srcId||song.id);if(!bl||!String(bl.type).startsWith('video'))return;
  mvStop(true);const box=$('#bgm');box.innerHTML='';mvUrl=URL.createObjectURL(bl);mv=document.createElement('video');mv.muted=true;mv.playsInline=true;mv.setAttribute('playsinline','');mv.setAttribute('muted','');mv.preload='auto';mv.src=mvUrl;
@@ -559,7 +569,7 @@ $('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)retu
 $('#bgDel').onclick=async()=>{shownBg='';showBg(null);try{localStorage.removeItem('kb-bg-range')}catch(e){}await idb('del','bg');applyBg();status('기본 배경으로 돌렸어요.')};
 applyBg();
 $('#skip').onclick=()=>{if(!playing||!songSrc||!notes[0])return;const ab=songSrc.buffer,pos=Math.max(0,notes[0].s-3),now=ac.currentTime;
- try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(now,pos);T0=now-pos;$('#skip').hidden=true;mvSync()};
+ try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(songIn);songSrc.start(now,pos);T0=now-pos;$('#skip').hidden=true;mvSync()};
 let vAbort=false;$('#vSkip').onclick=()=>{vAbort=true;status('영상 분석을 건너뛰는 중…')};
 function loadOCR(){if(window.Tesseract)return Promise.resolve(true);return new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(!!window.Tesseract);sc.onerror=()=>ok(false);document.head.appendChild(sc)})}
 function vSeek(v,t){return new Promise(ok=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);setTimeout(f,2500);v.currentTime=Math.max(0,Math.min(t,v.duration-.05))})}
