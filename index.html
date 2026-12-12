@@ -124,6 +124,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <label class="btn hero" id="addLab">내 노래로 부르기<small>노래·영상 파일 고르면 바로 시작</small><input type="file" id="addFile" accept="audio/*,video/*"></label>
     <button id="go">▶ 시작</button>
   </div>
+  <button id="vSkip" hidden>영상 분석 건너뛰기</button>
   <div id="status" role="status">파일을 고르거나 아래 노래를 누르면 바로 시작해요. 이어폰을 끼면 더 정확해요.</div>
   <div class="row" id="songs"><div class="lab">누르면 바로 시작</div></div>
   <div class="row" id="trains"><div class="lab">트레이닝 — 누르면 바로 시작해요. 고른 노래의 음역에 맞춰 만들어져요</div>
@@ -433,11 +434,14 @@ $('#addFile').onchange=async e=>{const fl=e.target.files[0];e.target.value='';if
   const fr=[],sm=[],H=320;for(let i=0;i+1024<ch.length;i+=H){const f=detect(ch.subarray(i,i+1024),SR,.72,rmin);let m=null;
    if(f>0){sm.push(69+12*Math.log2(f/440));if(sm.length>5)sm.shift();m=[...sm].sort((a,b)=>a-b)[sm.length>>1]}else sm.length=0;fr.push({t:i/SR,m});
    if(fr.length%400===0){status('멜로디 분석 중… '+Math.round(100*i/ch.length)+'%');await new Promise(r=>setTimeout(r))}}
-  const segs=findSongs(ab);let s=null;
-  if(segs.length>1&&await askSplit(segs)){const base=$('#nTitle').value.trim()||fl.name.replace(/\.[^.]+$/,'').slice(0,36),id0='u'+Date.now();$('#nLyr').value='';let first=null;
-   segs.forEach((g,i)=>{$('#nTitle').value=base;const x=addSong(fr.filter(p=>p.t>=g.s&&p.t<g.e),H/SR,true,{audio:true,seg:g,id:id0+'_'+i,title:base+' ('+(i+1)+')',srcId:i?id0+'_0':undefined});if(x){x.beats=g.e;if(!first)first=x}});
-   saveUser();s=first;if(s){song=s;songs();prep();cache[s.id]=ab;status(segs.length+'곡으로 나눴어요! 노래 목록에서 하나씩 부를 수 있어요. 가사는 곡마다 「더 많은 기능」에서 넣어 주세요.')}}
-  else{s=addSong(fr,H/SR,true,{audio:true});if(s){s.beats=Math.max(s.beats,ab.duration);saveUser();cache[s.id]=ab}}
+  let segs=findSongs(ab),s=null,V=null;
+  if(String(fl.type).startsWith('video')){V=await vScan(fl,ab,segs,!lyrLines().length);segs=V.segs}
+  const vt=i=>V&&V.titles[i],vl=g=>V&&V.lyr.length?V.lyr.filter(l=>l.t>=g.s&&l.t<g.e):null,typed=$('#nTitle').value.trim();
+  if(segs.length>1&&await askSplit(segs,V&&V.titles)){const base=typed||fl.name.replace(/\.[^.]+$/,'').slice(0,36),id0='u'+Date.now(),keepLyr=$('#nLyr').value;$('#nLyr').value='';let first=null;
+   segs.forEach((g,i)=>{$('#nTitle').value=base;const ex={audio:true,seg:g,id:id0+'_'+i,title:vt(i)||base+' ('+(i+1)+')',srcId:i?id0+'_0':undefined},ly=vl(g);if(ly&&ly.length)ex.lyr=ly;
+    const x=addSong(fr.filter(p=>p.t>=g.s&&p.t<g.e),H/SR,true,ex);if(x){x.beats=g.e;if(!first)first=x}});
+   saveUser();s=first;if(s){song=s;songs();prep();cache[s.id]=ab;status(segs.length+'곡으로 나눴어요!'+(V&&V.lyr.length?' 화면 자막에서 가사도 넣었어요.':' 가사는 곡마다 「더 많은 기능」에서 넣어 주세요.'))}}
+  else{const g={s:0,e:ab.duration},ex={audio:true},ly=vl(g);if(!typed&&vt(0))ex.title=vt(0);if(ly&&ly.length)ex.lyr=ly;s=addSong(fr,H/SR,true,ex);if(s){s.beats=Math.max(s.beats,ab.duration);saveUser();cache[s.id]=ab;if(V&&V.lyr.length)status('「'+s.title+'」 완성! 화면 자막에서 가사 '+V.lyr.length+'줄을 읽어서 넣었어요.')}}
   if(s&&!await idb('put',s.id,fl))status('이 브라우저는 원곡 저장이 막혀 있어서, 새로고침하면 파일을 다시 골라야 해요.',true)
   lock(false);$('#go').disabled=false;if(s&&micOk)startSong()}
  finally{lock(false);$('#go').disabled=false}};
@@ -544,14 +548,52 @@ $('#bgDel').onclick=async()=>{showBg(null);try{localStorage.removeItem('kb-bg-ra
 idb('get','bg').then(b=>{if(b)showBg(b,String(b.type).startsWith('video')?getRange():null)});
 $('#skip').onclick=()=>{if(!playing||!songSrc||!notes[0])return;const ab=songSrc.buffer,pos=Math.max(0,notes[0].s-3),now=ac.currentTime;
  try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(ac.destination);songSrc.start(now,pos);T0=now-pos;$('#skip').hidden=true;mvSync()};
+let vAbort=false;$('#vSkip').onclick=()=>{vAbort=true;status('영상 분석을 건너뛰는 중…')};
+function loadOCR(){if(window.Tesseract)return Promise.resolve(true);return new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(!!window.Tesseract);sc.onerror=()=>ok(false);document.head.appendChild(sc)})}
+function vSeek(v,t){return new Promise(ok=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);setTimeout(f,2500);v.currentTime=Math.max(0,Math.min(t,v.duration-.05))})}
+function sim(a,b){a=a.replace(/\s/g,'');b=b.replace(/\s/g,'');if(a===b)return 1;if(a.length<2||b.length<2)return 0;const m=new Map();for(let i=0;i<a.length-1;i++){const k=a.substr(i,2);m.set(k,(m.get(k)||0)+1)}let n=0;for(let i=0;i<b.length-1;i++){const k=b.substr(i,2),c=m.get(k);if(c){n++;m.set(k,c-1)}}return 2*n/(a.length+b.length-2)}
+function cleanLine(l,minC){const t=String(l.text||'').replace(/[|_~^`=<>\[\]{}\\©®@#*]/g,'').replace(/\s+/g,' ').trim();if((l.confidence||0)<minC||t.length<2)return null;
+ const ok=(t.match(/[가-힣A-Za-z0-9 ,.'!?’]/g)||[]).length;if(ok/t.length<.85||!/[가-힣A-Za-z]{2}/.test(t))return null;return t}
+async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,url;vAbort=false;$('#vSkip').hidden=false;
+ try{url=URL.createObjectURL(fl);v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+  await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=no;setTimeout(no,15000)});
+  const D=v.duration,W=v.videoWidth,Hh=v.videoHeight;if(!D||!W)return R;
+  const sm=document.createElement('canvas'),sx=sm.getContext('2d',{willReadFrequently:true});sm.width=96;sm.height=81;
+  const ST=.5,full=[],band=[];let pf=null,pb=null;
+  for(let t=0;t<D&&!vAbort;t+=ST){await vSeek(v,t);sx.drawImage(v,0,0,96,54);sx.drawImage(v,0,Hh*.55,W,Hh*.45,0,54,96,27);const d=sx.getImageData(0,0,96,81).data,f=new Uint8Array(96*54),b=new Uint8Array(96*27);
+   for(let i=0;i<96*81;i++){const y=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;if(i<96*54)f[i]=y;else b[i-96*54]=y}
+   const df=a=>{let x=0;for(let i=0;i<a[0].length;i++)x+=Math.abs(a[0][i]-a[1][i]);return x/a[0].length};
+   full.push(pf?df([f,pf]):0);band.push(pb?df([b,pb]):0);pf=f;pb=b;
+   if(full.length%20===0){status('영상 장면 살펴보는 중… '+Math.round(100*t/D)+'%');await new Promise(r=>setTimeout(r))}}
+  const cuts=[];full.forEach((x,i)=>{if(x>28)cuts.push(i*ST)});
+  if(R.segs.length===1&&D>150){const ch=ab.getChannelData(0),sr=ab.sampleRate,E=[];for(let t=0;t<ab.duration;t+=ST){const a=Math.floor(t*sr),z=Math.min(ch.length,a+Math.floor(ST*sr));let e=0,n=0;for(let j=a;j<z;j+=8){e+=ch[j]*ch[j];n++}E.push(Math.sqrt(e/Math.max(1,n)))}
+   const med=[...E].sort((a,b)=>a-b)[E.length>>1],bd=[];let last=0;
+   for(let i=1;i<E.length-1;i++){const t=i*ST;if(E[i]<med*.3&&E[i]<=E[i-1]&&E[i]<=E[i+1]&&cuts.some(c=>Math.abs(c-t)<=1.5)&&t-last>=60&&ab.duration-t>=60){bd.push(t);last=t}}
+   if(bd.length){const pts=[0,...bd,ab.duration];R.segs=pts.slice(0,-1).map((a,i)=>({s:+a.toFixed(2),e:+pts[i+1].toFixed(2)}))}}
+  if(vAbort)return R;
+  status('글자 읽기 도구 불러오는 중… (처음 한 번은 인터넷이 필요해요)');if(!await loadOCR()){status('글자 읽기 도구를 못 불러와서 자막·제목 읽기는 건너뛰었어요. 인터넷에 연결된 상태에서 다시 넣으면 돼요.',true);return R}
+  const wk=await Tesseract.createWorker('kor+eng');const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
+  const ocr=async(t,y0,hh,inv)=>{await vSeek(v,t);const sc=Math.min(1,1000/W);cv2.width=Math.round(W*sc);cv2.height=Math.round(Hh*hh*sc);cx.filter='grayscale(1)'+(inv?' invert(1)':'')+' contrast(1.8)';cx.drawImage(v,0,Hh*y0,W,Hh*hh,0,0,cv2.width,cv2.height);cx.filter='none';window.__ocrT=t;const r=await wk.recognize(cv2);return(r.data&&r.data.lines)||[]};
+  try{for(let i=0;i<R.segs.length&&!vAbort;i++){const g=R.segs[i];let best=null;status('곡 제목 읽는 중… '+(i+1)+'/'+R.segs.length);
+    for(const dt of [1.5,4,7]){if(g.s+dt>=g.e||vAbort)break;const ls=(await ocr(g.s+dt,0,1,false)).map(l=>({x:cleanLine(l,65),h:l.bbox?l.bbox.y1-l.bbox.y0:0})).filter(o=>o.x&&o.x.length<=40).sort((a,b)=>b.h-a.h);
+     if(ls.length){const top=ls[0],rest=ls.slice(1).map(o=>o.h).sort((a,b)=>a-b),med=rest.length?rest[rest.length>>1]:0;if(top.h>=cv2.height*.05&&(!med||top.h>=med*1.5)&&(!best||top.h>best.h))best=top}}
+    R.titles[i]=best?best.x:null}
+   if(wantLyr){const ch=[0];band.forEach((x,i)=>{const t=i*ST,g=t-ch[ch.length-1];if((x>4&&g>=1)||g>=4)ch.push(t)});
+    const out=[];
+    for(let k=0;k<ch.length&&!vAbort;k++){const t=ch[k]+.5;if(t>=D)break;const ls=(await ocr(t,.55,.45,true)).map(l=>cleanLine(l,60)).filter(x=>x&&!R.titles.some(q=>q&&sim(q,x)>=.75));
+     ls.forEach((x,j)=>{const o=out.slice(-6).find(o=>sim(o.x,x)>=.75);if(o){if(j===0&&o.p){o.t=t-.5;o.p=false}}else out.push({x,t:t-.5,p:j>0})});
+     if(k%3===0)status('화면 자막 가사 읽는 중… '+Math.round(100*k/ch.length)+'% ('+out.length+'줄)')}
+    R.lyr=out.filter(o=>!R.titles.includes(o.x)).map(o=>({x:o.x,t:o.t}));R.lyr.sort((a,b)=>a.t-b.t)}}
+  finally{try{await wk.terminate()}catch(e){}}}
+ catch(e){}finally{$('#vSkip').hidden=true;if(url)URL.revokeObjectURL(url)}return R}
 function findSongs(ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
  for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
  const th=Math.max(.003,pk*.02),segs=[];let st=-1,q=0;
  for(let k=0;k<=r.length;k++){const loud=k<r.length&&r[k]>=th;if(loud){if(st<0)st=k;q=0}else if(st>=0){q++;if(q>=30||k===r.length){segs.push({s:st*.05,e:(k-q+1)*.05});st=-1;q=0}}}
  const m=[];for(const g of segs){const l=m[m.length-1];if(l&&(g.s-l.e<1.5||l.e-l.s<45||g.e-g.s<45)&&!(l.e-l.s>=45&&g.e-g.s>=45))l.e=g.e;else m.push({...g})}
  return m.filter(g=>g.e-g.s>=20).map(g=>({s:Math.max(0,+(g.s-.3).toFixed(2)),e:Math.min(ab.duration,+(g.e+.8).toFixed(2))}))}
-function askSplit(segs){return new Promise(ok=>{$('#spT').textContent='이 영상에서 노래 '+segs.length+'곡을 찾았어요';$('#spYes').textContent=segs.length+'곡으로 나누기';
- $('#spL').innerHTML=segs.map((g,i)=>'<li>'+mmss(g.s)+' ~ '+mmss(g.e)+' ('+mmss(g.e-g.s)+')</li>').join('');$('#spOv').classList.add('on');
+function askSplit(segs,tt){return new Promise(ok=>{$('#spT').textContent='이 영상에서 노래 '+segs.length+'곡을 찾았어요';$('#spYes').textContent=segs.length+'곡으로 나누기';
+ $('#spL').innerHTML=segs.map((g,i)=>'<li>'+(tt&&tt[i]?esc(tt[i])+' · ':'')+mmss(g.s)+' ~ '+mmss(g.e)+' ('+mmss(g.e-g.s)+')</li>').join('');$('#spOv').classList.add('on');
  const done=v=>{$('#spOv').classList.remove('on');ok(v)};$('#spYes').onclick=()=>done(true);$('#spNo').onclick=()=>done(false)})}
 $('#renBtn').onclick=()=>{const t=$('#nTitle').value.trim();if(!song.user)return;if(!t){status('아래 제목 칸에 새 이름을 먼저 적어 주세요.',true);return}song.title=t.slice(0,40);saveUser();$('#nTitle').value='';songs();prep();status('이름을 「'+song.title+'」로 바꿨어요.')};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
