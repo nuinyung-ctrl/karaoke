@@ -149,6 +149,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <button id="micBtn">튜너만 켜기</button>
     <label class="btn" id="fileLab">녹음 파일로 채점<input type="file" id="file" accept="audio/*"></label>
   </div>
+  <div class="row">
+    <div class="lab">휴대폰을 바꿀 때 — 백업 파일을 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두고, 새 휴대폰에서 불러오면 노래·가사·원곡이 그대로 옮겨져요</div>
+    <button id="bkBtn">백업 저장</button>
+    <label class="btn">백업 불러오기<input type="file" id="bkFile"></label>
+  </div>
   <ul class="tips">
     <li>원곡으로 만든 노래는 이어폰을 꼭 끼세요. 스피커로 들으면 원곡 가수 목소리까지 채점돼요.</li>
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
@@ -255,7 +260,7 @@ function begin(t0,lead,ab){hist=[];idx=0;playing=true;T0=t0;
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
  for(let i=0;i<lead;i++)tone(i===0?1568:1046,T0-(lead-i)*beat,.06,.2,'square',ac.destination);
  lock(true)}
-function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
+function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkFile').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
@@ -435,6 +440,20 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
    item('가장 약한 구간: '+(w+1)+'번째 소절','정확도 '+Math.round(wa*100)+'% — 「'+esc(txt.slice(0,40))+'」. 이 부분만 반복해서 불러 보세요.','<button data-ph="'+w+'">이 구간만 연습하기</button>')}}
  if(!out.length)item('크게 고칠 점이 없어요','음정과 박자가 안정적이에요. 키를 하나 올리거나 템포를 빠르게 해서 도전해 보세요.',trB('high'));
  return '<h3>보완할 점</h3>'+out.join('')}
+async function backup(){if(!USER.length){status('백업할 내 노래가 아직 없어요.',true);return}status('백업 파일 만드는 중…');
+ const files=[],parts=[];for(const x of USER){if(x.audio){const bl=await idb('get',x.id);if(bl){files.push({id:x.id,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}}}
+ const js=new TextEncoder().encode(JSON.stringify({v:1,songs:USER,files})),hd=new Uint8Array(8);hd.set([75,82,75,49]);new DataView(hd.buffer).setUint32(4,js.length);
+ const d=new Date(),nm='karaoke-backup-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.krk',f=new File([hd,js,...parts],nm,{type:'application/octet-stream'}),mb=(f.size/1048576).toFixed(1);
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'노래방 백업'});status('백업 파일('+mb+'MB)을 보냈어요. 새 휴대폰에서 「백업 불러오기」로 열면 돼요.');return}}catch(e){if(e.name==='AbortError'){status('백업을 취소했어요.');return}}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+ status('백업 파일 '+nm+'('+mb+'MB)을 저장했어요. 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두세요.')}
+async function restore(fl){try{const ab=await fl.arrayBuffer(),dv=new DataView(ab);if(ab.byteLength<8||dv.getUint32(0)!==0x4B524B31)throw 0;
+ const len=dv.getUint32(4),j=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,8,len)));let off=8+len;const map={};
+ for(const f of j.files||[]){map[f.id]=new Blob([ab.slice(off,off+f.size)],{type:String(f.type)});off+=f.size}
+ let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list)||USER.some(u=>u.id===x.id))continue;if(x.audio&&map[x.id])await idb('put',x.id,map[x.id]);USER.push(x);n++}
+ saveUser();songs();status(n?n+'곡을 불러왔어요! 노래 목록에서 바로 부를 수 있어요.':'새로 불러올 노래가 없어요. 이미 다 들어 있어요.')}
+ catch(e){status('노래방 백업 파일이 아니거나 망가진 파일이에요.',true)}}
+$('#bkBtn').onclick=backup;$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 songs();prep();if(USER.length)keep();
 try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
