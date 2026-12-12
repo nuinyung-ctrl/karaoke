@@ -194,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 27</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 29</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -616,8 +616,8 @@ let vAbort=false;$('#vSkip').onclick=()=>{vAbort=true;status('영상 분석을 �
 function loadOCR(){if(window.Tesseract)return Promise.resolve(true);return new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(!!window.Tesseract);sc.onerror=()=>ok(false);document.head.appendChild(sc)})}
 function vSeek(v,t){return new Promise(ok=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);setTimeout(f,2500);v.currentTime=Math.max(0,Math.min(t,v.duration-.05))})}
 function sim(a,b){a=a.replace(/\s/g,'');b=b.replace(/\s/g,'');if(a===b)return 1;if(a.length<2||b.length<2)return 0;const m=new Map();for(let i=0;i<a.length-1;i++){const k=a.substr(i,2);m.set(k,(m.get(k)||0)+1)}let n=0;for(let i=0;i<b.length-1;i++){const k=b.substr(i,2),c=m.get(k);if(c){n++;m.set(k,c-1)}}return 2*n/(a.length+b.length-2)}
-function cleanLine(l,minC){const t=String(l.text||'').replace(/[|_~^`=<>\[\]{}\\©®@#*]/g,'').replace(/\s+/g,' ').trim();if((l.confidence||0)<minC||t.length<2||/\d[\d,.]{3,}/.test(t))return null;
- const ok=(t.match(/[가-힣A-Za-z0-9 ,.'!?’]/g)||[]).length;if(ok/t.length<.85||!/[가-힣A-Za-z]{2}/.test(t))return null;
+function cleanLine(l,minC){let t=String(l.text||'').replace(/[|_~^`=<>\[\]{}\\©®@#*]/g,'').replace(/\s+/g,' ').trim();t=t.replace(/([\u3040-\u30ff\u4e00-\u9fff\u3000-\u303f])\s+(?=[\u3040-\u30ff\u4e00-\u9fff\u3000-\u303f])/g,'$1');if((l.confidence||0)<minC||t.length<2||/\d[\d,.]{3,}/.test(t))return null;
+ const ok=(t.match(/[가-힣A-Za-z0-9 ,.'!?’\u3040-\u30ff\u4e00-\u9fff\u3000-\u303f\uff01-\uff5e]/g)||[]).length;if(ok/t.length<.85||!/[가-힣A-Za-z\u3040-\u30ff\u4e00-\u9fff]{2}/.test(t))return null;
  const tk=t.split(' '),o=[];for(let i=0;i<tk.length;i++){if(/^[가-힣]$/.test(tk[i])){let j=i,w='';while(j<tk.length&&/^[가-힣]$/.test(tk[j]))w+=tk[j++];if(j-i>=2){o.push(w);i=j-1;continue}}o.push(tk[i])}return o.join(' ')}
 async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,url;vAbort=false;$('#vSkip').hidden=false;
  try{url=URL.createObjectURL(fl);v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
@@ -648,7 +648,7 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
     const oc=document.createElement('canvas');oc.width=oc.height=640;oc.getContext('2d').drawImage(v,x0,y0,sz,sz,0,0,640,640);R.covers[i]=await new Promise(r=>oc.toBlob(r,'image/jpeg',.86))}}
   if(vAbort)return R;
   status('글자 읽기 도구 불러오는 중… (처음 한 번은 인터넷이 필요해요)');if(!await loadOCR()){status('글자 읽기 도구를 못 불러와서 자막·제목 읽기는 건너뛰었어요. 인터넷에 연결된 상태에서 다시 넣으면 돼요.',true);return R}
-  const wk=await Tesseract.createWorker('kor+eng');let wk2=null;const WL=new Set(['OK','TV','DJ','MC','LA','NY','US','UK','OH','YEAH','NO','GO','BABY','LOVE','HEY']);
+  const wk=await Tesseract.createWorker('kor+eng+jpn');let wk2=null;const WL=new Set(['OK','TV','DJ','MC','LA','NY','US','UK','OH','YEAH','NO','GO','BABY','LOVE','HEY']);
   const sus=t=>/[가-힣].*[가-힣]/.test(t)&&String(t).split(/\s+/).some(w=>{const a=w.replace(/[^A-Za-z]/g,'');return /^[A-Z]{2,5}$/.test(a)&&a.length===w.replace(/[^\w가-힣]/g,'').length&&!WL.has(a)});const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
   const ocr=async(t,y0,hh,psm)=>{await vSeek(v,t);const sc=Math.min(1,1000/W),cw=Math.round(W*sc),chh=Math.round(Hh*hh*sc);cv2.width=cw;cv2.height=chh;cx.drawImage(v,0,Hh*y0,W,Hh*hh,0,0,cw,chh);
    const d=cx.getImageData(0,0,cw,chh).data,n=cw*chh,Y=new Uint8Array(n);for(let i=0;i<n;i++)Y[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;
@@ -662,10 +662,10 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
     best=best.map(l=>{if(!sus(l.text)||!l.bbox)return l;const k=kl.filter(q=>q.bbox&&(q.confidence||0)>=70&&Math.min(q.bbox.y1,l.bbox.y1)-Math.max(q.bbox.y0,l.bbox.y0)>0).sort((a,b)=>b.confidence-a.confidence)[0];return k?{...l,text:k.text}:l})}catch(e){}}
    return best};
   try{for(let i=0;i<R.segs.length&&!vAbort;i++){const g=R.segs[i];let best=null;status('곡 제목 읽는 중… '+(i+1)+'/'+R.segs.length);
-    for(const dt of [1.5,4,7]){if(g.s+dt>=g.e||vAbort)break;if(PORT){const tl=(await ocr(g.s+dt,.04,.08,6)).map(l=>cleanLine(l,60)).filter(Boolean).map(x=>x.replace(/\s*[:：·|•].*$/,'').trim()).filter(x=>x.length>=2&&x.length<=40);if(tl.length){best={x:tl[0],h:1};break}continue}
+    for(const dt of PORT?[1.5,4,7,12,20,30]:[1.5,4,7]){if(g.s+dt>=g.e||vAbort)break;if(PORT){const tl=(await ocr(g.s+dt,.04,.08,6)).map(l=>cleanLine(l,45)).filter(Boolean).map(x=>x.replace(/\s*[:：·|•=”"].*$/,'').replace(/[\s.,:;]+$/,'').trim()).filter(x=>x.length>=2&&x.length<=40);if(!best&&tl[0])best={x:tl[0],a:null,h:1};if(best&&!best.a){const ar=tl.find(x=>sim(x,best.x)<.6);if(ar)best.a=ar}if(best&&best.a)break;continue}
      const ls=(await ocr(g.s+dt,0,1,3)).map(l=>({x:cleanLine(l,65),h:l.bbox?l.bbox.y1-l.bbox.y0:0})).filter(o=>o.x&&o.x.length<=40).sort((a,b)=>b.h-a.h);
      if(ls.length){const top=ls[0],rest=ls.slice(1).map(o=>o.h).sort((a,b)=>a-b),med=rest.length?rest[rest.length>>1]:0;if(top.h>=cv2.height*.05&&(!med||top.h>=med*1.5)&&(!best||top.h>best.h))best=top}}
-    R.titles[i]=best?best.x:null}
+    R.titles[i]=best?best.x+(best.a?' - '+best.a:''):null}
    if(wantLyr){const ch=[0];band.forEach((x,i)=>{const t=i*ST,g=t-ch[ch.length-1];if((x>2&&g>=1)||g>=4)ch.push(t)});
     const out=[];
     for(let k=0;k<ch.length&&!vAbort;k++){const t=ch[k]+.5;if(t>=D)break;const ls=(await ocr(t,BY0,BH,6)).map(l=>cleanLine(l,60)).filter(x=>x&&!R.titles.some(q=>q&&sim(q,x)>=.75));
@@ -709,7 +709,7 @@ async function melodyOf(ab){const cs=await centerSig(ab);return pitchTrack(cs||a
 async function reanalyze(sg){const k=sg.srcId||sg.id,ab=await getBuf(sg);if(!ab)return false;if(sg.mr){const mb=await getMr(sg);if(mb){await vocalMelody(k,ab,mb,sg.mr.d||0);return true}}
  const fr=await melodyOf(ab);for(const u of USER.filter(u=>(u.srcId||u.id)===k)){const a=u.seg?u.seg.s:-1,z=u.seg?u.seg.e:1e9,r=segment(fr.filter(p=>p.t>=a&&p.t<z),320/16000,true);if(!r)continue;let Lst=r.list;if(u.lyrSrc==='screen')Lst=gate(Lst,u.lyr);u.list=Lst;u.phr=mkPhr(Lst)}saveUser();prep();return true}
 function mkPhr(list){const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45){phr.push([ps,i+1]);ps=i+1}});return phr}
-function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.5,z=T[T.length-1]+10,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>14)gaps.push([T[i-1]+8,T[i]-1.5]);
+function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.2,z=T[T.length-1]+7,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>8)gaps.push([T[i-1]+5,T[i]-1.2]);
  const out=list.filter(n=>n.b+n.d>a&&n.b<z&&!gaps.some(([x,y])=>n.b>x&&n.b+n.d<y));return out.length>=3?out:list}
 async function pitchTrack(sig,SR,label){let g2=0;for(let i=0;i<sig.length;i+=7)g2+=sig[i]*sig[i];const rmin=Math.max(.004,Math.sqrt(g2/(sig.length/7))*.5),fr=[],sm=[],H=320;
  for(let i=0;i+1024<sig.length;i+=H){const f=detect(sig.subarray(i,i+1024),SR,.72,rmin);let m=null;if(f>0){sm.push(69+12*Math.log2(f/440));if(sm.length>5)sm.shift();m=[...sm].sort((a,b)=>a-b)[sm.length>>1]}else sm.length=0;fr.push({t:i/SR,m});
