@@ -208,6 +208,26 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   <button id="again">다시 부르기</button><button class="alt" id="close">닫기</button>
 </div></div>
 
+<style>
+.trim{text-align:left}.trim h3{margin:0 0 10px;font-size:20px}
+.trim video{width:100%;max-height:38vh;border-radius:12px;background:#000;display:block}
+.trim label{display:block;margin-top:12px;font-size:15px;color:#ddd5fa}
+.trim label b{float:right;color:#fff;font-variant-numeric:tabular-nums}
+.trim input[type=range]{width:100%;height:36px;accent-color:var(--mag)}
+.trim .acts{display:grid;gap:8px;margin-top:14px}.trim .acts button{margin:0}
+</style>
+<div class="ov" id="bgOv" role="dialog" aria-modal="true" aria-label="배경 영상 고르기"><div class="res trim">
+  <h3 class="disp">영상에서 배경으로 쓸 부분 고르기</h3>
+  <video id="tv" playsinline muted></video>
+  <label>시작 <b id="tsV">0:00</b><input type="range" id="ts" min="0" step="0.1" value="0"></label>
+  <label>끝 <b id="teV">0:00</b><input type="range" id="te" min="0" step="0.1" value="0"></label>
+  <div class="acts">
+    <button id="tLoop">이 구간을 반복해서 배경으로</button>
+    <button id="tShot" class="alt">지금 보이는 장면을 사진 배경으로</button>
+    <button id="tAll" class="alt">영상 전체를 배경으로</button>
+    <button id="tCancel" class="alt">취소</button>
+  </div>
+</div></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -360,7 +380,7 @@ const close=()=>$('#ov').classList.remove('on');
 $('#close').onclick=close;$('#again').onclick=()=>{close();startSong()};
 $('#rFb').onclick=e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.tr)song=train(b.dataset.tr);else if(b.dataset.ph)song=loopSong(+b.dataset.ph);startSong()};
 $('#trains').onclick=e=>{const b=e.target.closest('.chip');if(!b||playing)return;song=train(b.dataset.tr);startSong()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();if($('#bgOv').classList.contains('on'))closeTrim()}});
 function segment(fr,fd,raw){const out=[];let cur=null,miss=0;
  const close=()=>{if(cur&&cur.e+fd-cur.s>=.12)out.push({m:Math.round(cur.sum/cur.n),s:cur.s,e:cur.e+fd});cur=null};
  for(const p of fr){if(p.m==null){if(++miss>3)close();continue}miss=0;
@@ -465,14 +485,34 @@ async function restore(fl){try{const ab=await fl.arrayBuffer(),dv=new DataView(a
  let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list)||USER.some(u=>u.id===x.id))continue;if(x.audio&&map[x.id])await idb('put',x.id,map[x.id]);USER.push(x);n++}
  saveUser();songs();status(n?n+'곡을 불러왔어요! 노래 목록에서 바로 부를 수 있어요.':'새로 불러올 노래가 없어요. 이미 다 들어 있어요.')}
  catch(e){status('노래방 백업 파일이 아니거나 망가진 파일이에요.',true)}}
-let bgUrl=null;
-function showBg(bl){const box=$('#bgm');box.innerHTML='';if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}$('#bgDel').hidden=!bl;if(!bl)return;bgUrl=URL.createObjectURL(bl);
- if(String(bl.type).startsWith('video')){const v=document.createElement('video');v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.src=bgUrl;box.appendChild(v);v.play().catch(()=>{})}
+let bgUrl=null,tFile=null,tUrl=null;
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function getRange(){try{return JSON.parse(localStorage.getItem('kb-bg-range')||'null')}catch(e){return null}}
+function showBg(bl,rg){const box=$('#bgm');box.innerHTML='';if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}$('#bgDel').hidden=!bl;if(!bl)return;bgUrl=URL.createObjectURL(bl);
+ if(String(bl.type).startsWith('video')){const v=document.createElement('video');v.muted=true;v.loop=!rg;v.autoplay=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.src=bgUrl;
+  if(rg){v.addEventListener('loadedmetadata',()=>{v.currentTime=rg.s});v.addEventListener('timeupdate',()=>{if(v.currentTime>=rg.e||v.currentTime<rg.s-.3)v.currentTime=rg.s});v.addEventListener('ended',()=>{v.currentTime=rg.s;v.play().catch(()=>{})})}
+  box.appendChild(v);v.play().catch(()=>{})}
  else{const i=document.createElement('img');i.alt='';i.src=bgUrl;box.appendChild(i)}}
-$('#bgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;showBg(f);const ok=await idb('put','bg',f);keep();
- status(ok===null?'배경을 바꿨어요. 다만 이 브라우저는 저장이 막혀 있어서 다시 열면 기본 배경으로 돌아가요.':'배경을 바꿨어요! 다음에 열어도 그대로예요.',ok===null)};
-$('#bgDel').onclick=async()=>{showBg(null);await idb('del','bg');status('기본 배경으로 돌렸어요.')};
-idb('get','bg').then(b=>{if(b)showBg(b)});
+async function setBg(bl,rg){showBg(bl,rg);try{rg?localStorage.setItem('kb-bg-range',JSON.stringify(rg)):localStorage.removeItem('kb-bg-range')}catch(e){}
+ const ok=await idb('put','bg',bl);keep();status(ok===null?'배경을 바꿨어요. 다만 이 브라우저는 저장이 막혀 있어서 다시 열면 기본 배경으로 돌아가요.':'배경을 바꿨어요! 앱을 다시 열어도 그대로 고정돼요.',ok===null)}
+const tv=$('#tv'),ts=$('#ts'),te=$('#te');
+function tUpd(){$('#tsV').textContent=mmss(+ts.value);$('#teV').textContent=mmss(+te.value)}
+function closeTrim(){$('#bgOv').classList.remove('on');tv.pause();tv.removeAttribute('src');tv.load();if(tUrl){URL.revokeObjectURL(tUrl);tUrl=null}tFile=null}
+tv.addEventListener('loadedmetadata',()=>{const d=tv.duration||0;ts.max=te.max=d.toFixed(1);ts.value=0;te.value=Math.min(d,15).toFixed(1);tUpd();tv.play().catch(()=>{})});
+tv.addEventListener('timeupdate',()=>{if(tv.currentTime>=+te.value||tv.currentTime<+ts.value-.3){tv.currentTime=+ts.value;tv.play().catch(()=>{})}});
+tv.addEventListener('ended',()=>{tv.currentTime=+ts.value;tv.play().catch(()=>{})});
+ts.oninput=()=>{if(+ts.value>+te.value-.5)ts.value=Math.max(0,+te.value-.5);tv.currentTime=+ts.value;tUpd()};
+te.oninput=()=>{if(+te.value<+ts.value+.5)te.value=Math.min(+te.max,+ts.value+.5);tv.currentTime=Math.max(+ts.value,+te.value-1);tUpd()};
+$('#tLoop').onclick=()=>{const f=tFile,rg={s:+ts.value,e:+te.value};closeTrim();setBg(f,rg)};
+$('#tAll').onclick=()=>{const f=tFile;closeTrim();setBg(f,null)};
+$('#tShot').onclick=()=>{const w=tv.videoWidth,h=tv.videoHeight;if(!w){status('장면을 아직 못 읽었어요. 잠깐 뒤에 다시 눌러 주세요.',true);return}
+ const k=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(tv,0,0,c.width,c.height);
+ c.toBlob(bl=>{closeTrim();if(bl)setBg(bl,null);else status('장면을 저장하지 못했어요.',true)},'image/jpeg',.88)};
+$('#tCancel').onclick=closeTrim;
+$('#bgFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(String(f.type).startsWith('video')){tFile=f;tUrl=URL.createObjectURL(f);tv.src=tUrl;$('#bgOv').classList.add('on')}else setBg(f,null)};
+$('#bgDel').onclick=async()=>{showBg(null);try{localStorage.removeItem('kb-bg-range')}catch(e){}await idb('del','bg');status('기본 배경으로 돌렸어요.')};
+idb('get','bg').then(b=>{if(b)showBg(b,String(b.type).startsWith('video')?getRange():null)});
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}await idb('put',song.id,f);$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 songs();prep();if(USER.length)keep();
