@@ -139,6 +139,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <div class="lab">선택한 내 노래</div>
     <button id="renBtn">아래 칸의 제목으로 이름 바꾸기</button>
     <button id="lyrBtn">아래 칸의 가사로 바꾸기</button>
+    <button id="editBtn">가사 고치기</button>
     <button id="syncBtn">가사 타이밍 맞추기</button>
     <label class="btn" id="reLab" hidden>원곡 다시 연결<input type="file" id="reFile" accept="audio/*,video/*"></label>
     <button id="del">이 노래 삭제</button>
@@ -227,6 +228,12 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   <ol id="spL" style="margin:0 0 6px;padding-left:22px;line-height:1.8;font-variant-numeric:tabular-nums"></ol>
   <div class="acts"><button id="spYes"></button><button id="spNo" class="alt">한 곡으로 두기</button></div>
 </div></div>
+<div class="ov" id="edOv" role="dialog" aria-modal="true" aria-label="가사 고치기"><div class="res trim">
+  <h3 class="disp">가사 고치기</h3>
+  <p style="color:#ddd5fa;font-size:14px;margin:0 0 10px">틀린 글자를 고치세요. 줄을 비우면 그 줄은 지워져요. 왼쪽 시간은 그 줄이 나오는 때예요.</p>
+  <div id="edL" style="display:grid;gap:6px;max-height:52vh;overflow:auto"></div>
+  <div class="acts"><button id="edSave">저장</button><button id="edCancel" class="alt">취소</button></div>
+</div></div>
 <div class="ov" id="bgOv" role="dialog" aria-modal="true" aria-label="배경 영상 고르기"><div class="res trim">
   <h3 class="disp">영상에서 배경으로 쓸 부분 고르기</h3>
   <video id="tv" playsinline muted></video>
@@ -266,7 +273,7 @@ function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
 function prep(){const p=song.list?{notes:song.list.map(n=>({...n})),phr:song.phr,beats:song.beats}:parse(song.notes);notes=p.notes;phr=p.phr;const kk=song.audio?0:key,tp=song.audio?1:tempo;beat=60/(song.bpm*tp);
  notes.forEach(n=>{n.m=n.m0+kk;n.s=n.b*beat;n.len=n.d*beat;n.f=0;n.v=0;n.g=0;n.sd=0;n.sq=0;n.on=null});
- const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);
+ const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);
  $('#hTitle').textContent=song.title;$('#hSub').textContent=song.audio?song.sub+' · 원곡 반주':song.sub+' · 키 '+(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%'}
 function lyrLine(k){if(k===curPhr)return;curPhr=k;const L=song.lyr;$('#l1').innerHTML=k>=0?'<span>'+esc(L[k].x)+'</span>':'';$('#l2').innerHTML=L[k+1]?'<span>'+esc(L[k+1].x)+'</span>':''}
 
@@ -307,7 +314,7 @@ function begin(t0,lead,ab,c){hist=[];idx=0;playing=true;T0=t0;
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
  for(let i=0;i<lead;i++)tone(i===0?1568:1046,T0-(lead-i)*beat,.06,.2,'square',ac.destination);
  lock(true)}
-function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
+function lock(on){$('#go').textContent=on?'■ 정지':'▶ 시작';document.querySelectorAll('.chip,#kD,#kU,#sD,#sU,#file,#addFile,#del,#lyrBtn,#syncBtn,#recBtn,#bkBtn,#bkLite,#bkFile,#reFile,#editBtn').forEach(b=>b.disabled=on);$('#fileLab').style.opacity=$('#addLab').style.opacity=on?.45:1}
 
 function stop(finish){if(!playing)return;playing=false;try{guideG.disconnect()}catch(e){}
  if(songSrc){try{songSrc.stop()}catch(e){}songSrc=null}
@@ -576,13 +583,18 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
    if(bd.length){const pts=[0,...bd,ab.duration];R.segs=pts.slice(0,-1).map((a,i)=>({s:+a.toFixed(2),e:+pts[i+1].toFixed(2)}))}}
   if(vAbort)return R;
   status('글자 읽기 도구 불러오는 중… (처음 한 번은 인터넷이 필요해요)');if(!await loadOCR()){status('글자 읽기 도구를 못 불러와서 자막·제목 읽기는 건너뛰었어요. 인터넷에 연결된 상태에서 다시 넣으면 돼요.',true);return R}
-  const wk=await Tesseract.createWorker('kor+eng');const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
+  const wk=await Tesseract.createWorker('kor+eng');let wk2=null;const WL=new Set(['OK','TV','DJ','MC','LA','NY','US','UK','OH','YEAH','NO','GO','BABY','LOVE','HEY']);
+  const sus=t=>/[가-힣].*[가-힣]/.test(t)&&String(t).split(/\s+/).some(w=>{const a=w.replace(/[^A-Za-z]/g,'');return /^[A-Z]{2,5}$/.test(a)&&a.length===w.replace(/[^\w가-힣]/g,'').length&&!WL.has(a)});const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
   const ocr=async(t,y0,hh,psm)=>{await vSeek(v,t);const sc=Math.min(1,1000/W),cw=Math.round(W*sc),chh=Math.round(Hh*hh*sc);cv2.width=cw;cv2.height=chh;cx.drawImage(v,0,Hh*y0,W,Hh*hh,0,0,cw,chh);
    const d=cx.getImageData(0,0,cw,chh).data,n=cw*chh,Y=new Uint8Array(n);for(let i=0;i<n;i++)Y[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;
    try{await wk.setParameters({tessedit_pageseg_mode:String(psm)})}catch(e){}window.__ocrT=t;let best=[],bs=-1;
    for(const md of [0,1]){let c=0;for(let i=0;i<n;i++)if(md?Y[i]<=70:Y[i]>=190)c++;const cov=c/n;if(cov<.005||cov>.35)continue;
     const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
-    const r=await wk.recognize(cv2),ls=(r.data&&r.data.lines)||[],sc2=ls.reduce((a,l)=>a+((l.confidence||0)>=60?String(l.text||'').trim().length:0),0);if(sc2>bs){bs=sc2;best=ls}}
+    const r=await wk.recognize(cv2),ls=(r.data&&r.data.lines)||[],sc2=ls.reduce((a,l)=>a+((l.confidence||0)>=60?String(l.text||'').trim().length:0),0);if(sc2>bs){bs=sc2;best=ls.map(l=>({text:l.text,confidence:l.confidence,bbox:l.bbox,md}))}}
+   if(y0>.2&&best.some(l=>sus(l.text))){try{if(!wk2)wk2=await Tesseract.createWorker('kor');try{await wk2.setParameters({tessedit_pageseg_mode:String(psm)})}catch(e){}const md=best[0].md;
+    const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
+    const kl=((await wk2.recognize(cv2)).data||{}).lines||[];
+    best=best.map(l=>{if(!sus(l.text)||!l.bbox)return l;const k=kl.filter(q=>q.bbox&&(q.confidence||0)>=70&&Math.min(q.bbox.y1,l.bbox.y1)-Math.max(q.bbox.y0,l.bbox.y0)>0).sort((a,b)=>b.confidence-a.confidence)[0];return k?{...l,text:k.text}:l})}catch(e){}}
    return best};
   try{for(let i=0;i<R.segs.length&&!vAbort;i++){const g=R.segs[i];let best=null;status('곡 제목 읽는 중… '+(i+1)+'/'+R.segs.length);
     for(const dt of [1.5,4,7]){if(g.s+dt>=g.e||vAbort)break;if(PORT){const tl=(await ocr(g.s+dt,.04,.08,6)).map(l=>cleanLine(l,60)).filter(Boolean).map(x=>x.replace(/\s*[:：·|•].*$/,'').trim()).filter(x=>x.length>=2&&x.length<=40);if(tl.length){best={x:tl[0],h:1};break}continue}
@@ -595,7 +607,7 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
      ls.forEach((x,j)=>{const T=t-.5,o=out.slice(-6).find(o=>sim(o.x,x)>=.75&&T-o.t<=12);if(o){if(j===0&&o.p&&T-o.t<=8){o.t=T;o.p=false}}else out.push({x,t:T,p:j>0})});
      if(k%3===0)status('화면 자막 가사 읽는 중… '+Math.round(100*k/ch.length)+'% ('+out.length+'줄)')}
     const cnt=o=>out.filter(q=>sim(q.x,o.x)>=.75).length;R.lyr=out.filter(o=>!R.titles.includes(o.x)&&cnt(o)<8).map(o=>({x:o.x,t:o.t}));R.lyr.sort((a,b)=>a.t-b.t)}}
-  finally{try{await wk.terminate()}catch(e){}}}
+  finally{try{await wk.terminate()}catch(e){}try{if(wk2)await wk2.terminate()}catch(e){}}}
  catch(e){}finally{$('#vSkip').hidden=true;if(url)URL.revokeObjectURL(url)}return R}
 function findSongs(ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor(sr*.05),r=[];let pk=0;
  for(let i=0;i+W<=ch.length;i+=W){let e=0;for(let j=i;j<i+W;j+=4)e+=ch[j]*ch[j];e=Math.sqrt(e/(W/4));r.push(e);if(e>pk)pk=e}
@@ -607,6 +619,9 @@ function askSplit(segs,tt){return new Promise(ok=>{$('#spT').textContent='이 �
  $('#spL').innerHTML=segs.map((g,i)=>'<li>'+(tt&&tt[i]?esc(tt[i])+' · ':'')+mmss(g.s)+' ~ '+mmss(g.e)+' ('+mmss(g.e-g.s)+')</li>').join('');$('#spOv').classList.add('on');
  const done=v=>{$('#spOv').classList.remove('on');ok(v)};$('#spYes').onclick=()=>done(true);$('#spNo').onclick=()=>done(false)})}
 $('#renBtn').onclick=()=>{const t=$('#nTitle').value.trim();if(!song.user)return;if(!t){status('아래 제목 칸에 새 이름을 먼저 적어 주세요.',true);return}song.title=t.slice(0,40);saveUser();$('#nTitle').value='';songs();prep();status('이름을 「'+song.title+'」로 바꿨어요.')};
+$('#editBtn').onclick=()=>{if(!song.lyr)return;$('#edL').innerHTML=song.lyr.map((l,i)=>'<label style="display:grid;grid-template-columns:3.2em 1fr;gap:8px;align-items:center;margin:0"><b style="float:none;font-size:13px;color:#cfc6f0">'+mmss(l.t)+'</b><input class="inp" data-i="'+i+'" value="'+esc(l.x)+'" style="min-height:40px;width:100%"></label>').join('');$('#edOv').classList.add('on')};
+$('#edCancel').onclick=()=>$('#edOv').classList.remove('on');
+$('#edSave').onclick=()=>{const v=[...document.querySelectorAll('#edL input')].map(x=>({i:+x.dataset.i,x:x.value.trim()}));song.lyr=v.filter(o=>o.x).map(o=>({x:o.x.slice(0,120),t:song.lyr[o.i].t}));saveUser();$('#edOv').classList.remove('on');curPhr=-2;prep();status('가사를 저장했어요.')};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 songs();prep();if(USER.length)keep();
