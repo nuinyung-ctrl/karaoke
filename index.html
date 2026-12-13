@@ -194,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 31</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 32</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -613,6 +613,15 @@ applyBg();
 $('#skip').onclick=()=>{if(!playing||!songSrc||!notes[0])return;const ab=songSrc.buffer,pos=Math.max(0,notes[0].s-3),now=ac.currentTime;
  try{songSrc.stop()}catch(e){}songSrc=ac.createBufferSource();songSrc.buffer=ab;songSrc.connect(songIn);songSrc.start(now,Math.max(0,pos+curD));T0=now-pos;$('#skip').hidden=true;mvSync()};
 let vAbort=false;$('#vSkip').onclick=()=>{vAbort=true;status('영상 분석을 건너뛰는 중…')};
+let ortS=null,ortChars=null;
+async function loadRec(){if(ortS!==null)return ortS||null;try{if(!window.ort)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+ try{ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/'}catch(e){}
+ const dl=(await (await fetch('models/ko_dict.txt')).text()).split('\n').map(x=>x.replace(/\r$/,''));if(dl.length&&dl[dl.length-1]==='')dl.pop();ortChars=['',...dl,' '];
+ ortS=await ort.InferenceSession.create('models/ko_rec.onnx',{executionProviders:['wasm']});return ortS}catch(e){ortS=false;return null}}
+async function recLine(src,x,y,w,h){const H=48,Wd=Math.max(16,Math.round(w*H/h)),c=document.createElement('canvas');c.width=Wd;c.height=H;const g=c.getContext('2d');g.drawImage(src,x,y,w,h,0,0,Wd,H);const d=g.getImageData(0,0,Wd,H).data,n=Wd*H,f=new Float32Array(3*n);
+ for(let i=0;i<n;i++){f[i]=d[i*4]/127.5-1;f[n+i]=d[i*4+1]/127.5-1;f[2*n+i]=d[i*4+2]/127.5-1}
+ const out=await ortS.run({[ortS.inputNames[0]]:new ort.Tensor('float32',f,[1,3,H,Wd])}),o=out[ortS.outputNames[0]],T=o.dims[1],C=o.dims[2],D=o.data;let prev=-1,s='',cs=0,cn=0;
+ for(let t=0;t<T;t++){let bi=0,bv=-1;for(let k=0;k<C;k++){const v=D[t*C+k];if(v>bv){bv=v;bi=k}}if(bi!==prev&&bi!==0){s+=ortChars[bi]||'';cs+=bv;cn++}prev=bi}return{text:s.trim(),conf:cn?cs/cn:0}}
 function loadOCR(){if(window.Tesseract)return Promise.resolve(true);return new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(!!window.Tesseract);sc.onerror=()=>ok(false);document.head.appendChild(sc)})}
 function vSeek(v,t){return new Promise(ok=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);setTimeout(f,2500);v.currentTime=Math.max(0,Math.min(t,v.duration-.05))})}
 function sim(a,b){a=a.replace(/\s/g,'');b=b.replace(/\s/g,'');if(a===b)return 1;if(a.length<2||b.length<2)return 0;const m=new Map();for(let i=0;i<a.length-1;i++){const k=a.substr(i,2);m.set(k,(m.get(k)||0)+1)}let n=0;for(let i=0;i<b.length-1;i++){const k=b.substr(i,2),c=m.get(k);if(c){n++;m.set(k,c-1)}}return 2*n/(a.length+b.length-2)}
@@ -648,19 +657,22 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
     const oc=document.createElement('canvas');oc.width=oc.height=640;oc.getContext('2d').drawImage(v,x0,y0,sz,sz,0,0,640,640);R.covers[i]=await new Promise(r=>oc.toBlob(r,'image/jpeg',.86))}}
   if(vAbort)return R;
   status('글자 읽기 도구 불러오는 중… (처음 한 번은 인터넷이 필요해요)');if(!await loadOCR()){status('글자 읽기 도구를 못 불러와서 자막·제목 읽기는 건너뛰었어요. 인터넷에 연결된 상태에서 다시 넣으면 돼요.',true);return R}
-  const wk=await Tesseract.createWorker('kor+eng+jpn');let wk2=null;const WL=new Set(['OK','TV','DJ','MC','LA','NY','US','UK','OH','YEAH','NO','GO','BABY','LOVE','HEY']);
+  const wk=await Tesseract.createWorker('kor+eng+jpn');status('더 정확한 한국어 인식기 불러오는 중…');await loadRec();let wk2=null;const WL=new Set(['OK','TV','DJ','MC','LA','NY','US','UK','OH','YEAH','NO','GO','BABY','LOVE','HEY']);
   const sus=t=>/[가-힣].*[가-힣]/.test(t)&&String(t).split(/\s+/).some(w=>{const a=w.replace(/[^A-Za-z]/g,'');return /^[A-Z]{2,5}$/.test(a)&&a.length===w.replace(/[^\w가-힣]/g,'').length&&!WL.has(a)});const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
   const ocr=async(t,y0,hh,psm)=>{await vSeek(v,t);const sc=Math.min(1,1000/W),cw=Math.round(W*sc),chh=Math.round(Hh*hh*sc);cv2.width=cw;cv2.height=chh;cx.drawImage(v,0,Hh*y0,W,Hh*hh,0,0,cw,chh);
+   const colc=document.createElement('canvas');colc.width=cw;colc.height=chh;colc.getContext('2d').drawImage(cv2,0,0);
    const d=cx.getImageData(0,0,cw,chh).data,n=cw*chh,Y=new Uint8Array(n);for(let i=0;i<n;i++)Y[i]=(d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10;
    try{await wk.setParameters({tessedit_pageseg_mode:String(psm)})}catch(e){}window.__ocrT=t;let best=[],bs=-1;
    for(const md of [0,1]){let c=0;for(let i=0;i<n;i++)if(md?Y[i]<=70:Y[i]>=190)c++;const cov=c/n;if(cov<.005||cov>.35)continue;
     const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
     const r=await wk.recognize(cv2),ls=(r.data&&r.data.lines)||[],sc2=ls.reduce((a,l)=>a+((l.confidence||0)>=60?String(l.text||'').trim().length:0),0);if(sc2>bs){bs=sc2;best=ls.map(l=>({text:l.text,confidence:l.confidence,bbox:l.bbox,md}))}}
+   if(ortS){for(const l of best){if(!l.bbox||/[\u3040-\u30ff\u4e00-\u9fff]/.test(l.text||''))continue;const bx=Math.max(0,l.bbox.x0-12),by=Math.max(0,l.bbox.y0-6),bw=Math.min(cw-bx,l.bbox.x1-l.bbox.x0+24),bh2=Math.min(chh-by,l.bbox.y1-l.bbox.y0+12);if(bw<10||bh2<8)continue;
+     try{const r=await recLine(colc,bx,by,bw,bh2);if(r.conf>=.8&&r.text.replace(/\s/g,'').length>=2){l.text=r.text;l.confidence=Math.max(l.confidence||0,r.conf*100);l.pp=true}}catch(e){}}}
    const isKo=t=>{t=String(t||'');const h=(t.match(/[가-힣]/g)||[]).length;return h>=2&&!/[぀-ヿ一-鿿]/.test(t)&&!t.split(/\s+/).some(w=>/[a-z]{2,}/.test(w))};
-   if(y0>.2&&best.some(l=>l.bbox&&sus(l.text))){try{if(!wk2)wk2=await Tesseract.createWorker('kor');try{await wk2.setParameters({tessedit_pageseg_mode:'7'})}catch(e){}const md=best[0].md;
+   if(y0>.2&&best.some(l=>l.bbox&&!l.pp&&sus(l.text))){try{if(!wk2)wk2=await Tesseract.createWorker('kor');try{await wk2.setParameters({tessedit_pageseg_mode:'7'})}catch(e){}const md=best[0].md;
     const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
     const c3=document.createElement('canvas'),g3=c3.getContext('2d');
-    for(const l of best){if(!l.bbox||!sus(l.text))continue;const bx=Math.max(0,l.bbox.x0-8),by=Math.max(0,l.bbox.y0-8),pw=Math.min(cw-bx,l.bbox.x1-l.bbox.x0+16),ph=Math.min(chh-by,l.bbox.y1-l.bbox.y0+16);if(pw<8||ph<8)continue;
+    for(const l of best){if(!l.bbox||l.pp||!sus(l.text))continue;const bx=Math.max(0,l.bbox.x0-8),by=Math.max(0,l.bbox.y0-8),pw=Math.min(cw-bx,l.bbox.x1-l.bbox.x0+16),ph=Math.min(chh-by,l.bbox.y1-l.bbox.y0+16);if(pw<8||ph<8)continue;
      c3.width=Math.round(pw*1.5)+40;c3.height=Math.round(ph*1.5)+40;g3.fillStyle='#fff';g3.fillRect(0,0,c3.width,c3.height);g3.imageSmoothingQuality='high';g3.drawImage(cv2,bx,by,pw,ph,20,20,pw*1.5,ph*1.5);
      const r2=((await wk2.recognize(c3)).data||{}),k=(r2.lines||[])[0];if(k&&(k.confidence||0)>=50&&((k.text||'').match(/[가-힣]/g)||[]).length>=Math.max(2,((l.text||'').match(/[가-힣]/g)||[]).length*.6))l.text=k.text}}catch(e){}}
    return best};
@@ -674,7 +686,7 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
     for(let k=0;k<ch.length&&!vAbort;k++){const t=ch[k]+.5;if(t>=D)break;const ls=(await ocr(t,BY0,BH,6)).map(l=>cleanLine(l,60)).filter(x=>x&&!R.titles.some(q=>q&&sim(q,x)>=.75));
      ls.forEach((x,j)=>{const T=t-.5,o=out.slice(-6).find(o=>sim(o.x,x)>=.75&&T-o.t<=12);if(o){if(j===0&&o.p&&T-o.t<=8){o.t=T;o.p=false}}else out.push({x,t:T,p:j>0})});
      if(k%3===0)status('화면 자막 가사 읽는 중… '+Math.round(100*k/ch.length)+'% ('+out.length+'줄)')}
-    const cnt=o=>out.filter(q=>sim(q.x,o.x)>=.75).length;R.lyr=out.filter(o=>!R.titles.includes(o.x)&&cnt(o)<8).map(o=>({x:o.x,t:o.t}));R.lyr.sort((a,b)=>a.t-b.t)}}
+    const cnt=o=>out.filter(q=>sim(q.x,o.x)>=.75).length;R.lyr=out.filter(o=>!R.titles.includes(o.x)&&cnt(o)<8).map(o=>({x:o.x,t:o.t}));R.lyr.sort((a,b)=>a.t-b.t);{const ns=x=>x.replace(/\s/g,''),M=[];for(const o of R.lyr){const p=M[M.length-1];if(p&&o.t-p.t<5){const a=ns(p.x),b=ns(o.x);if(a.length<b.length&&(b.startsWith(a.slice(0,-1))||sim(a,b)>=.6)){p.x=o.x;continue}if(b.length<a.length&&(a.startsWith(b.slice(0,-1))||sim(a,b)>=.6))continue}M.push({...o})}R.lyr=M}}}
   finally{try{await wk.terminate()}catch(e){}try{if(wk2)await wk2.terminate()}catch(e){}}}
  catch(e){}finally{$('#vSkip').hidden=true;if(url)URL.revokeObjectURL(url)}return R}
 const mrCache={};
