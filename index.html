@@ -194,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 33</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 34</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -618,10 +618,20 @@ async function loadRec(){if(ortS!==null)return ortS||null;try{if(!window.ort)awa
  try{ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/'}catch(e){}
  const dl=(await (await fetch('models/ko_dict.txt')).text()).split('\n').map(x=>x.replace(/\r$/,''));if(dl.length&&dl[dl.length-1]==='')dl.pop();ortChars=['',...dl,' '];
  ortS=await ort.InferenceSession.create('models/ko_rec.onnx',{executionProviders:['wasm']});return ortS}catch(e){ortS=false;return null}}
-async function recLine(src,x,y,w,h){const H=48,Wd=Math.max(16,Math.round(w*H/h)),c=document.createElement('canvas');c.width=Wd;c.height=H;const g=c.getContext('2d');g.drawImage(src,x,y,w,h,0,0,Wd,H);const d=g.getImageData(0,0,Wd,H).data,n=Wd*H,f=new Float32Array(3*n);
+let jaS=null,jaChars=null;
+async function loadJa(){if(jaS!==null)return jaS||null;if(!await loadRec()){jaS=false;return null}try{const dl=(await (await fetch('models/ja_dict.txt')).text()).split('\n').map(x=>x.replace(/\r$/,''));if(dl.length&&dl[dl.length-1]==='')dl.pop();jaChars=['',...dl,' '];
+ jaS=await ort.InferenceSession.create('models/ja_rec.onnx',{executionProviders:['wasm']});return jaS}catch(e){jaS=false;return null}}
+async function runRec(S,CH,src,x,y,w,h){const H=48,Wd=Math.max(16,Math.round(w*H/h)),c=document.createElement('canvas');c.width=Wd;c.height=H;const g=c.getContext('2d');g.drawImage(src,x,y,w,h,0,0,Wd,H);const d=g.getImageData(0,0,Wd,H).data,n=Wd*H,f=new Float32Array(3*n);
  for(let i=0;i<n;i++){f[i]=d[i*4]/127.5-1;f[n+i]=d[i*4+1]/127.5-1;f[2*n+i]=d[i*4+2]/127.5-1}
- const out=await ortS.run({[ortS.inputNames[0]]:new ort.Tensor('float32',f,[1,3,H,Wd])}),o=out[ortS.outputNames[0]],T=o.dims[1],C=o.dims[2],D=o.data;let prev=-1,s='',cs=0,cn=0;
- for(let t=0;t<T;t++){let bi=0,bv=-1;for(let k=0;k<C;k++){const v=D[t*C+k];if(v>bv){bv=v;bi=k}}if(bi!==prev&&bi!==0){s+=ortChars[bi]||'';cs+=bv;cn++}prev=bi}return{text:s.trim(),conf:cn?cs/cn:0}}
+ const out=await S.run({[S.inputNames[0]]:new ort.Tensor('float32',f,[1,3,H,Wd])}),o=out[S.outputNames[0]],T=o.dims[1],C=o.dims[2],D=o.data,toks=[];let prev=-1;
+ for(let t=0;t<T;t++){let bi=0,bv=-1;for(let k=0;k<C;k++){const v=D[t*C+k];if(v>bv){bv=v;bi=k}}if(bi!==prev&&bi!==0)toks.push({t,c:CH[bi]||'',p:bv});prev=bi}return toks}
+async function recLine(src,x,y,w,h){const tk=await runRec(ortS,ortChars,src,x,y,w,h);return{text:tk.map(o=>o.c).join('').trim(),conf:tk.length?tk.reduce((a,o)=>a+o.p,0)/tk.length:0}}
+const JRE=/[぀-ヿ一-鿿々ー]/,HRE=/[가-힣]/;
+async function mixLine(src,x,y,w,h){const ko=await runRec(ortS,ortChars,src,x,y,w,h),ja=await runRec(jaS,jaChars,src,x,y,w,h),zones=[];
+ for(const o of ja)if(JRE.test(o.c)&&o.p>=.5){const near=ko.filter(q=>Math.abs(q.t-o.t)<=1&&HRE.test(q.c)).map(q=>q.p);if(!near.length||Math.max(...near)<o.p)zones.push(o.t)}
+ const inz=t=>zones.some(z=>Math.abs(t-z)<=2),out=ko.filter(o=>!inz(o.t)).concat(ja.filter(o=>JRE.test(o.c)&&zones.includes(o.t))).sort((a,b)=>a.t-b.t).map(o=>({t:o.t,c:o.c.replace('，',',').replace('、',',')})).filter(o=>o.c);
+ let s2='';out.forEach((o,i)=>{if(i&&o.c!==' '&&!s2.endsWith(' ')&&!/^[,.!?]/.test(o.c)){const pj=JRE.test(out[i-1].c),cj=JRE.test(o.c);if(s2.endsWith(',')||(pj!==cj&&o.t-out[i-1].t>=3))s2+=' '}s2+=o.c});
+ const all=ko.concat(ja);return{text:s2.replace(/\s+/g,' ').replace(/\s+([,.!?])/g,'$1').trim(),conf:all.length?all.reduce((a,o)=>a+o.p,0)/all.length:0}}
 function loadOCR(){if(window.Tesseract)return Promise.resolve(true);return new Promise(ok=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=()=>ok(!!window.Tesseract);sc.onerror=()=>ok(false);document.head.appendChild(sc)})}
 function vSeek(v,t){return new Promise(ok=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);ok()};v.addEventListener('seeked',f);setTimeout(f,2500);v.currentTime=Math.max(0,Math.min(t,v.duration-.05))})}
 function sim(a,b){a=a.replace(/\s/g,'');b=b.replace(/\s/g,'');if(a===b)return 1;if(a.length<2||b.length<2)return 0;const m=new Map();for(let i=0;i<a.length-1;i++){const k=a.substr(i,2);m.set(k,(m.get(k)||0)+1)}let n=0;for(let i=0;i<b.length-1;i++){const k=b.substr(i,2),c=m.get(k);if(c){n++;m.set(k,c-1)}}return 2*n/(a.length+b.length-2)}
@@ -666,8 +676,8 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
    for(const md of [0,1]){let c=0;for(let i=0;i<n;i++)if(md?Y[i]<=70:Y[i]>=190)c++;const cov=c/n;if(cov<.005||cov>.35)continue;
     const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
     const r=await wk.recognize(cv2),ls=(r.data&&r.data.lines)||[],sc2=ls.reduce((a,l)=>a+((l.confidence||0)>=60?String(l.text||'').trim().length:0),0);if(sc2>bs){bs=sc2;best=ls.map(l=>({text:l.text,confidence:l.confidence,bbox:l.bbox,md}))}}
-   if(ortS){for(const l of best){if(!l.bbox||/[\u3040-\u30ff\u4e00-\u9fff]/.test(l.text||''))continue;const bx=Math.max(0,l.bbox.x0-12),by=Math.max(0,l.bbox.y0-6),bw=Math.min(cw-bx,l.bbox.x1-l.bbox.x0+24),bh2=Math.min(chh-by,l.bbox.y1-l.bbox.y0+12);if(bw<10||bh2<8)continue;
-     try{const r=await recLine(colc,bx,by,bw,bh2);if(r.conf>=.8&&r.text.replace(/\s/g,'').length>=2){l.text=r.text;l.confidence=Math.max(l.confidence||0,r.conf*100);l.pp=true}}catch(e){}}}
+   if(ortS){for(const l of best){if(!l.bbox)continue;const jl=/[\u3040-\u30ff\u4e00-\u9fff]/.test(l.text||'');if(jl&&!await loadJa())continue;const bx=Math.max(0,l.bbox.x0-12),by=Math.max(0,l.bbox.y0-6),bw=Math.min(cw-bx,l.bbox.x1-l.bbox.x0+24),bh2=Math.min(chh-by,l.bbox.y1-l.bbox.y0+12);if(bw<10||bh2<8)continue;
+     try{const r=jl?await mixLine(colc,bx,by,bw,bh2):await recLine(colc,bx,by,bw,bh2);if(r.conf>=(jl?.6:.8)&&r.text.replace(/\s/g,'').length>=2){l.text=r.text;l.confidence=Math.max(l.confidence||0,r.conf*100);l.pp=true}}catch(e){}}}
    const isKo=t=>{t=String(t||'');const h=(t.match(/[가-힣]/g)||[]).length;return h>=2&&!/[぀-ヿ一-鿿]/.test(t)&&!t.split(/\s+/).some(w=>/[a-z]{2,}/.test(w))};
    if(y0>.2&&best.some(l=>l.bbox&&!l.pp&&sus(l.text))){try{if(!wk2)wk2=await Tesseract.createWorker('kor');try{await wk2.setParameters({tessedit_pageseg_mode:'7'})}catch(e){}const md=best[0].md;
     const im=cx.createImageData(cw,chh),o=im.data;for(let i=0;i<n;i++){const val=(md?Y[i]<=70:Y[i]>=190)?0:255;o[i*4]=o[i*4+1]=o[i*4+2]=val;o[i*4+3]=255}cx.putImageData(im,0,0);
@@ -680,7 +690,7 @@ async function vScan(fl,ab,segs,wantLyr){const R={segs,lyr:[],titles:[]};let v,u
    const d=tg.getImageData(0,0,cw,ch2).data,xm=Math.round(cw*.78),Yv=(x,y)=>{const i=(y*cw+x)*4;return(d[i]*3+d[i+1]*6+d[i+2])/10},blocks=[];let st=-1;
    for(let y=0;y<=ch2;y++){let c=0;if(y<ch2)for(let x=0;x<xm;x++)if(Yv(x,y)>=130)c++;const on=y<ch2&&c/xm>.004;if(on&&st<0)st=y;if(!on&&st>=0){if(y-st>5)blocks.push([st,y-1]);st=-1}}
    const out=[];for(const [a,b] of blocks.slice(0,3)){let x0=xm,x1=0;for(let y=a;y<=b;y++)for(let x=0;x<xm;x++)if(Yv(x,y)>=130){if(x<x0)x0=x;if(x>x1)x1=x}if(x1<=x0)continue;
-    try{const r=await recLine(tc,Math.max(0,x0-10),Math.max(0,a-6),Math.min(cw,x1+10)-Math.max(0,x0-10),Math.min(ch2,b+6)-Math.max(0,a-6));const x=r.text.replace(/\s+/g,' ').trim();if(r.conf>=.75&&x.length>=1)out.push(x)}catch(e){}}return out};
+    try{const bx=Math.max(0,x0-10),by=Math.max(0,a-6),bw=Math.min(cw,x1+10)-bx,bh3=Math.min(ch2,b+6)-by;let r=await recLine(tc,bx,by,bw,bh3);if(r.conf<.9&&await loadJa()){const m=await mixLine(tc,bx,by,bw,bh3);if(JRE.test(m.text)&&m.conf>=.6)r=m}const x=r.text.replace(/\s+/g,' ').trim();if(r.conf>=.6&&x.length>=1)out.push(x)}catch(e){}}return out};
   try{for(let i=0;i<R.segs.length&&!vAbort;i++){const g=R.segs[i];let best=null;status('곡 제목 읽는 중… '+(i+1)+'/'+R.segs.length);
     for(const dt of PORT?[1.5,4,7,12,20,30]:[1.5,4,7]){if(g.s+dt>=g.e||vAbort)break;if(PORT&&ortS){const rr=await titleRows(g.s+dt);if(rr.length){best={x:rr[0],a:rr[1]||null,h:1};break}}
      if(PORT){const tl=(await ocr(g.s+dt,.04,.08,6)).map(l=>cleanLine(l,45)).filter(Boolean).map(x=>x.replace(/\s*[:：·|•=”"].*$/,'').replace(/[\s.,:;]+$/,'').replace(/(\s+[^\s가-힣A-Za-z0-9()]{1,2})+$/,'').trim()).filter(x=>x.length>=2&&x.length<=40);if(!best&&tl[0])best={x:tl[0],a:null,h:1};if(best&&!best.a){const ar=tl.find(x=>sim(x,best.x)<.6);if(ar)best.a=ar}if(best&&best.a)break;continue}
