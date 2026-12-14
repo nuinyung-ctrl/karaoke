@@ -194,7 +194,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 34</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 36</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -304,9 +304,9 @@ function status(t,err){const s=$('#status');s.textContent=t;s.classList.toggle('
 function load(k,d){try{const v=localStorage.getItem(k);return v==null?d:+v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 
-function prep(){const p=song.list?{notes:song.list.map(n=>({...n})),phr:song.phr,beats:song.beats}:parse(song.notes);notes=p.notes;phr=p.phr;const kk=song.audio?0:key,tp=song.audio?1:tempo;beat=60/(song.bpm*tp);
+function prep(){const p=song.list?(song.audio?(()=>{const L=smoothNotes(song.list);return{notes:L,phr:mkPhr(L),beats:song.beats}})():{notes:song.list.map(n=>({...n})),phr:song.phr,beats:song.beats}):parse(song.notes);notes=p.notes;phr=p.phr;const kk=song.audio?0:key,tp=song.audio?1:tempo;beat=60/(song.bpm*tp);
  notes.forEach(n=>{n.m=n.m0+kk;n.s=n.b*beat;n.len=n.d*beat;n.f=0;n.v=0;n.g=0;n.sd=0;n.sq=0;n.on=null});
- const ms=notes.map(n=>n.m);lo=Math.min(...ms)-3;hi=Math.max(...ms)+3;songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;$('#hideBtn').hidden=!!(song.user||song.tr||!SONGS.includes(song));$('#unhideBtn').hidden=!HID.length;$('#baseRow').hidden=$('#hideBtn').hidden&&$('#unhideBtn').hidden;if(typeof applyBg==='function'&&!playing)applyBg();$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);$('#mrLab').hidden=!song.audio;$('#mrLab').firstChild.textContent=song.mr?'반주 파일 바꾸기':'반주 파일 붙이기';
+ const ms=notes.map(n=>n.m).sort((a,b)=>a-b),pq=q=>ms[Math.min(ms.length-1,Math.floor(q*ms.length))];lo=pq(.03)-3;hi=pq(.97)+3;if(hi-lo<14){const c=(hi+lo)/2;lo=Math.floor(c-7);hi=Math.ceil(c+7)}songEnd=p.beats*beat;curPhr=-2;if(song.lyr&&song.lyr.length)lyrLine(-1);else lyrics(0);$('#mine').hidden=!song.user;$('#reLab').hidden=true;$('#hideBtn').hidden=!!(song.user||song.tr||!SONGS.includes(song));$('#unhideBtn').hidden=!HID.length;$('#baseRow').hidden=$('#hideBtn').hidden&&$('#unhideBtn').hidden;if(typeof applyBg==='function'&&!playing)applyBg();$('#syncBtn').hidden=!(song.audio&&song.lyr&&song.lyr.length);$('#editBtn').hidden=!(song.lyr&&song.lyr.length);$('#mrLab').hidden=!song.audio;$('#mrLab').firstChild.textContent=song.mr?'반주 파일 바꾸기':'반주 파일 붙이기';
  $('#hTitle').textContent=song.title;$('#hSub').textContent=song.audio?song.sub+' · '+(mrOn?(song.mr?'반주 파일':'목소리 줄임'):'원곡'):song.sub+' · 키 '+(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%'}
 function lyrLine(k){if(k===curPhr)return;curPhr=k;const L=song.lyr;$('#l1').innerHTML=k>=0?'<span>'+esc(L[k].x)+'</span>':'';$('#l2').innerHTML=L[k+1]?'<span>'+esc(L[k+1].x)+'</span>':''}
 
@@ -408,7 +408,7 @@ function draw(t,now){const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;g.set
  for(let k=lo;k<=hi;k++){const y=Y(k);if([1,3,6,8,10].includes(k%12)){g.fillStyle='#0000002e';g.fillRect(0,y-lh/2,W,lh)}
   if(k%12===0){g.fillStyle='#ffffff26';g.fillRect(0,y+lh/2-1,W,1);g.fillStyle='#ffffff80';g.font='12px "Noto Sans KR"';g.fillText('도'+(Math.floor(k/12)-1),6,y+4)}}
  const gr=g.createLinearGradient(ph-30,0,ph+2,0);gr.addColorStop(0,'#ffd23e00');gr.addColorStop(1,'#ffd23e55');g.fillStyle=gr;g.fillRect(ph-30,top,32,bh);g.fillStyle='#ffd23e';g.fillRect(ph-1,top,2,bh);
- const bhh=Math.max(6,Math.min(lh*.8,22));
+ const bhh=Math.max(10,Math.min(lh*.85,24));
  notes.forEach(n=>{const x=ph+(n.s-t)*pps,w=Math.max(4,n.len*pps-4);if(x>W||x+w<0)return;const y=Y(n.m)-bhh/2;
   if(n.s+n.len<=t){g.fillStyle=col(n.f?n.g/n.f:0)}else if(n.s<=t){g.fillStyle='#fff';g.shadowColor='#ffd23e';g.shadowBlur=14}else g.fillStyle='#ffffff8c';
   rr(x,y,w,bhh,bhh/2);g.fill();g.shadowBlur=0;
@@ -455,10 +455,11 @@ $('#close').onclick=close;$('#again').onclick=()=>{close();startSong()};
 $('#rFb').onclick=e=>{const b=e.target.closest('button');if(!b)return;close();if(b.dataset.tr)song=train(b.dataset.tr);else if(b.dataset.ph)song=loopSong(+b.dataset.ph);startSong()};
 $('#trains').onclick=e=>{const b=e.target.closest('.chip');if(!b||playing)return;song=train(b.dataset.tr);startSong()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();closeMenu();if($('#bgOv').classList.contains('on'))closeTrim()}});
-function segment(fr,fd,raw){const out=[];let cur=null,miss=0;
- const close=()=>{if(cur&&cur.e+fd-cur.s>=.12)out.push({m:Math.round(cur.sum/cur.n),s:cur.s,e:cur.e+fd});cur=null};
- for(const p of fr){if(p.m==null){if(++miss>3)close();continue}miss=0;
-  if(cur&&Math.abs(p.m-cur.sum/cur.n)<.6){cur.sum+=p.m;cur.n++;cur.e=p.t}else{close();cur={s:p.t,e:p.t,sum:p.m,n:1}}}
+function segment(fr,fd,raw){const out=[];let cur=null,miss=0;const K=Math.max(5,Math.round(.3/fd))|1,h=K>>1,MM=Math.max(3,Math.round(.2/fd));
+ fr=fr.map((p,i)=>{if(p.m==null)return p;const w=[];for(let j=Math.max(0,i-h);j<=Math.min(fr.length-1,i+h);j++)if(fr[j].m!=null)w.push(fr[j].m);w.sort((a,b)=>a-b);return{t:p.t,m:w[w.length>>1]}});
+ const close=()=>{if(cur&&cur.e+fd-cur.s>=.15)out.push({m:Math.round(cur.sum/cur.n),s:cur.s,e:cur.e+fd});cur=null};
+ for(const p of fr){if(p.m==null){if(++miss>MM)close();continue}miss=0;
+  if(cur&&Math.abs(p.m-cur.sum/cur.n)<.8){cur.sum+=p.m;cur.n++;cur.e=p.t}else{close();cur={s:p.t,e:p.t,sum:p.m,n:1}}}
  close();const m2=[];for(const n of out){const l=m2[m2.length-1];if(l&&l.m===n.m&&n.s-l.e<.06)l.e=n.e;else m2.push(n)}
  if(m2.length<3)return null;const t0=raw?0:m2[0].s,list=m2.map(n=>({m0:n.m,b:+(n.s-t0).toFixed(3),d:+Math.max(.15,n.e-n.s).toFixed(3)}));
  const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45||(!raw&&i-ps>=9)){phr.push([ps,i+1]);ps=i+1}});
@@ -739,6 +740,15 @@ async function centerSig(ab){if(ab.numberOfChannels<2)return null;const SR=16000
 async function melodyOf(ab){const cs=await centerSig(ab);return pitchTrack(cs||await band16(ab),16000,'멜로디 분석 중…')}
 async function reanalyze(sg){const k=sg.srcId||sg.id,ab=await getBuf(sg);if(!ab)return false;if(sg.mr){const mb=await getMr(sg);if(mb){await vocalMelody(k,ab,mb,sg.mr.d||0);return true}}
  const fr=await melodyOf(ab);for(const u of USER.filter(u=>(u.srcId||u.id)===k)){const a=u.seg?u.seg.s:-1,z=u.seg?u.seg.e:1e9,r=segment(fr.filter(p=>p.t>=a&&p.t<z),320/16000,true);if(!r)continue;let Lst=r.list;if(u.lyrSrc==='screen')Lst=gate(Lst,u.lyr);u.list=Lst;u.phr=mkPhr(Lst)}saveUser();prep();return true}
+function smoothNotes(L0){if(!L0||L0.length<3)return L0;let L=L0.map(n=>({...n}));
+ const ms=L.map(n=>n.m0).sort((a,b)=>a-b),med=ms[ms.length>>1];L.forEach(n=>{while(n.m0-med>9)n.m0-=12;while(med-n.m0>9)n.m0+=12});
+ const end=n=>n.b+n.d;
+ for(let pass=0;pass<2;pass++){const M=[];for(const n of L){const p=M[M.length-1];if(p&&n.m0===p.m0&&n.b-end(p)<.35){p.d=end(n)-p.b;continue}M.push(n)}L=M;
+  for(let i=0;i<L.length;i++){const n=L[i];if(n.d>=.25)continue;const a=L[i-1],b=L[i+1],ga=a?n.b-end(a):9,gb=b?b.b-end(n):9;let t=null;
+   if(a&&ga<.35&&Math.abs(a.m0-n.m0)<=2&&(!b||gb>=.35||Math.abs(b.m0-n.m0)>2||a.d>=b.d))t=a;else if(b&&gb<.35&&Math.abs(b.m0-n.m0)<=2)t=b;
+   if(t===a){a.d=end(n)-a.b;L.splice(i,1);i--}else if(t===b){b.d=end(b)-n.b;b.b=n.b;L.splice(i,1);i--}else if(n.d<.12&&ga>.3&&gb>.3){L.splice(i,1);i--}}}
+ for(let i=0;i<L.length-1;i++){const g=L[i+1].b-end(L[i]);if(g>0&&g<.4)L[i].d+=Math.max(0,g-.06)}
+ return L}
 function mkPhr(list){const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45){phr.push([ps,i+1]);ps=i+1}});return phr}
 function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.2,z=T[T.length-1]+7,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>8)gaps.push([T[i-1]+5,T[i]-1.2]);
  const out=list.filter(n=>n.b+n.d>a&&n.b<z&&!gaps.some(([x,y])=>n.b>x&&n.b+n.d<y));return out.length>=3?out:list}
