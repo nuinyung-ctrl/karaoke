@@ -90,6 +90,7 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
   <div><div class="meter"><i id="tNeedle"></i></div><div class="scale"><span>낮음</span><span>정확</span><span>높음</span></div></div>
   <div class="verdict" id="tVerdict"></div>
   <div class="tgt" id="tTarget"></div>
+  <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)"><span>마이크</span><div style="flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden"><i id="lvl" style="display:block;height:100%;width:0;background:var(--mint)"></i></div></div>
 </aside>
 </div></section>
 
@@ -194,7 +195,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 37</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 38</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -336,7 +337,7 @@ function detect(b,sr,thr=.5,rmin=.012){const n=b.length;let r=0;for(let i=0;i<n;
 
 async function ensure(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=2048;buf=new Float32Array(2048);requestAnimationFrame(loop)}if(ac.state==='suspended')await ac.resume()}
 async function mic(){await ensure();if(micSrc)return true;
- try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});micSrc=ac.createMediaStreamSource(st);micSrc.connect(an);status('마이크 연결됨 — 노래를 불러 보세요.');return true}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true}});micSrc=ac.createMediaStreamSource(st);micSrc.connect(an);status('마이크 연결됨 — 노래를 불러 보세요.');return true}
  catch(e){status('마이크를 쓸 수 없어요. 미리보기 창 안에서는 마이크가 막혀 있을 수 있어요 — 「녹음 파일로 채점」을 쓰거나, 받은 HTML 파일을 크롬·엣지에서 직접 여세요.',true);return false}}
 
 function tone(f,at,len,vol,type,dest){const o=ac.createOscillator(),gg=ac.createGain();o.type=type;o.frequency.value=f;gg.gain.setValueAtTime(0,at);gg.gain.linearRampToValueAtTime(vol,at+.015);gg.gain.setValueAtTime(vol,Math.max(at+.02,at+len-.05));gg.gain.linearRampToValueAtTime(0,at+len);o.connect(gg).connect(dest);o.start(at);o.stop(at+len+.02)}
@@ -355,7 +356,7 @@ function cutOf(s,ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor
  const th=Math.max(.003,pk*.03);let a=0,z=r.length-1;while(a<r.length&&r[a]<th)a++;while(z>a&&r[z]<th)z--;
  return{s:Math.max(0,a*.05-.3),e:Math.min(ab.duration,(z+1)*.05+.8)}}
 let usingMr=false,curD=0;
-function begin(t0,lead,ab,c,d=0){hist=[];idx=0;playing=true;T0=t0;
+function begin(t0,lead,ab,c,d=0){quietT=0;quietWarned=false;hist=[];idx=0;playing=true;T0=t0;
  if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songGraph(ab);songSrc.connect(songIn);{const p0=(c?c.s:(song.off||0))+d,w=c?t0+c.s:t0;songSrc.start(w+Math.max(0,-p0),Math.max(0,p0))}songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration-d}
  guideG=ac.createGain();guideG.gain.value=guide?1:0;guideG.connect(ac.destination);
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
@@ -376,7 +377,10 @@ const diff=(m,t)=>fold?((m-t+6)%12+12)%12-6:m-t;
 const sc=c=>c<=40?1:c>=140?0:1-(c-40)/100;
 const col=a=>a>=.75?'#3ee0a0':a>=.45?'#ffd23e':'#8b98aa';
 
-function loop(){requestAnimationFrame(loop);an.getFloatTimeDomainData(buf);const f=detect(buf,ac.sampleRate);let m=null;
+let quietT=0,quietWarned=false;
+function loop(){requestAnimationFrame(loop);an.getFloatTimeDomainData(buf);let rr=0;for(let i=0;i<buf.length;i+=4)rr+=buf[i]*buf[i];rr=Math.sqrt(rr/(buf.length/4));if(frame%3===0)$('#lvl').style.width=Math.min(100,rr*900)+'%';
+ if(playing&&mode==='mic'){if(rr<.002){quietT+=1/60;if(quietT>8&&!quietWarned){quietWarned=true;status('마이크에 소리가 안 들어와요. 휴대폰 설정에서 크롬(또는 이 앱)의 마이크 권한이 켜져 있는지, 다른 앱이 마이크를 쓰고 있지 않은지 확인해 주세요.',true)}}else quietT=0}
+ const f=detect(buf,ac.sampleRate,.5,.004);let m=null;
  if(f>0){smooth.push(69+12*Math.log2(f/440));if(smooth.length>3)smooth.shift();const s=[...smooth].sort((a,b)=>a-b);m=s[s.length>>1]}else smooth.length=0;
  const now=ac.currentTime,t=playing?now-T0:-1.5;let cur=null;
  if(playing){while(idx<notes.length&&notes[idx].s+notes[idx].len<=t)idx++;const n=notes[idx];if(n&&t>=n.s)cur=n;
@@ -750,6 +754,10 @@ function smoothNotes(L0){if(!L0||L0.length<3)return L0;let L=L0.map(n=>({...n}))
    if(t===a){a.d=end(n)-a.b;L.splice(i,1);i--}else if(t===b){b.d=end(b)-n.b;b.b=n.b;L.splice(i,1);i--}else if(n.d<.12&&ga>.3&&gb>.3){L.splice(i,1);i--}}}
  for(let i=0;i<L.length-1;i++){const g=L[i+1].b-end(L[i]);if(g>0&&g<.4)L[i].d+=Math.max(0,g-.06)}
  return L}
+async function reread(sg){const k=sg.srcId||sg.id,bl=await idb('get',k);if(!bl||!String(bl.type).startsWith('video')){status('영상(화면 녹화)으로 넣은 노래만 가사를 다시 읽을 수 있어요.',true);return false}
+ const ab=await getBuf(sg);if(!ab)return false;const sib=USER.filter(u=>(u.srcId||u.id)===k),segs=sib.map(u=>u.seg||{s:0,e:ab.duration});
+ const V=await vScan(bl,ab,segs,true);if(!V||!V.lyr||!V.lyr.length){status('화면에서 가사를 찾지 못했어요.',true);return false}let n=0;
+ for(const u of sib){const a=u.seg?u.seg.s:0,z=u.seg?u.seg.e:1e9,ly=V.lyr.filter(l=>l.t>=a&&l.t<z);if(ly.length){u.lyr=ly;u.lyrSrc='screen';n+=ly.length}}saveUser();curPhr=-2;prep();status('화면 가사를 새 방식으로 다시 읽었어요 ('+n+'줄).');return true}
 function mkPhr(list){const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45){phr.push([ps,i+1]);ps=i+1}});return phr}
 function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.2,z=T[T.length-1]+7,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>8)gaps.push([T[i-1]+5,T[i]-1.2]);
  const out=list.filter(n=>n.b+n.d>a&&n.b<z&&!gaps.some(([x,y])=>n.b>x&&n.b+n.d<y));return out.length>=3?out:list}
@@ -798,6 +806,7 @@ function songMenu(sg){if(playing)return;song=sg;songs();prep();const f=curF==='a
  if(f)it.push({label:'「'+f.name+'」 폴더에서 빼기',fn:()=>{f.songs=f.songs.filter(i=>i!==sg.id);saveF();songs();status('폴더에서 뺐어요. 노래는 「전체」에 그대로 있어요.')}});
  if(sg.user&&sg.lyr&&sg.lyr.length)it.push({label:'가사 고치기',fn:()=>$('#editBtn').onclick()});
  if(sg.user&&sg.audio)it.push({label:sg.mr?'반주 파일 바꾸기':'반주 파일 붙이기',fn:()=>$('#mrFile').click()});
+ if(sg.user&&sg.audio)it.push({label:'화면 가사 다시 읽기',fn:async()=>{lock(true);$('#go').disabled=true;try{await reread(sg)}finally{lock(false);$('#go').disabled=false}}});
  if(sg.user&&sg.audio)it.push({label:'음정 막대 다시 만들기',fn:async()=>{lock(true);try{const ok=await reanalyze(sg);status(ok?'「'+sg.title+'」 음정 막대를 새 방식으로 다시 만들었어요.':'원곡 파일이 없어서 다시 만들지 못했어요.',!ok)}finally{lock(false)}}});
  {const q=encodeURIComponent(sg.title.replace(/\s*\(\d+\)$/,'')),go=u=>{const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()};
   it.push({label:'가사 검색 (멜론)',fn:()=>{go('https://www.melon.com/search/lyric/index.htm?q='+q);status('멜론에서 가사를 복사해 오면 「가사 고치기」나 「더 많은 기능」의 가사 칸에 붙여 넣으세요.')}});
