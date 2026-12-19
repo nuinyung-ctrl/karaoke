@@ -155,6 +155,20 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <button class="chip" data-tr="high">고음 계단<small>조금씩 높여 가기</small></button>
     <button class="chip" data-tr="beat">박자<small>제때 들어가기</small></button>
   </div>
+  <details class="rec" id="vBox"><summary>기초 강의 — 자세 · 호흡 · 발성 · 음정 · 표현 (처음이면 여기부터)</summary>
+  <p style="margin:4px 0 8px;color:var(--mut);font-size:14px">자세와 목 관리부터 호흡, 발성, 음정, 비브라토까지 13단계예요. 단계를 고르고 ▶ 시작을 누르면 마이크로 듣고 통과했는지 알려 줘요. <span id="vProg"></span></p>
+  <div class="row" id="vList"></div>
+  <div id="vPanel" hidden style="margin-top:10px">
+   <h3 id="vT" style="margin:0 0 6px"></h3><p id="vWhat" style="margin:0 0 8px"></p>
+   <ol id="vSteps" style="margin:0 0 8px;padding-left:20px;line-height:1.6"></ol>
+   <ul id="vTips" class="tips" style="margin:0 0 8px"></ul>
+   <p id="vGoal" style="font-weight:700;margin:0 0 10px"></p>
+   <div id="vCirW" style="display:flex;align-items:center;justify-content:center;height:170px"><div id="vCir" style="width:150px;height:150px;border-radius:50%;background:#3b82f6;opacity:.85;transition:transform .25s,background .3s;transform:scale(.45)"></div></div>
+   <p id="vBig" style="text-align:center;font-size:19px;font-weight:700;min-height:26px;margin:4px 0"></p>
+   <button id="vGo" style="width:100%">▶ 시작</button>
+   <div id="vRes" style="margin-top:10px;line-height:1.6"></div>
+  </div>
+  </details>
   <details class="rec"><summary>실력 평가하기 좋은 추천 곡</summary>
   <p style="margin:4px 0 10px;color:var(--mut);font-size:14px">멜론에서 곡을 틀고 화면 녹화해서 「내 노래로 부르기」로 넣은 뒤 불러 보세요. 다 부르면 강점과 보완할 점이 나와요.</p>
   <div id="recL" style="display:grid;gap:12px"></div>
@@ -214,7 +228,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 49</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 51</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -225,6 +239,14 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .dscreen .fig{height:clamp(300px,46vh,460px)}
 .dhud{position:absolute;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;font-size:14px;color:#b9c6d6}
 .dhud b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:26px;color:#fff}
+.kit{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:1/.92}
+.kit .pad{position:absolute;aspect-ratio:1;min-height:0;padding:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px}
+.kit .drm{background:radial-gradient(circle at 45% 40%,#f7f9fb,#d6dde5 62%,#aab4c0);color:#1b2230;border:7px solid var(--rim);box-shadow:0 0 0 3px #1a202b,0 6px 14px #0008,inset 0 0 0 2px #fff6}
+.kit .kick{background:radial-gradient(circle at 50% 45%,#3a4556,#232b38 60%,#151a22);color:#e8edf3;border:9px solid var(--rim);box-shadow:0 0 0 3px #10141b,0 8px 16px #0009,inset 0 0 0 10px #0003;font-size:18px}
+.kit .cym{background:repeating-radial-gradient(circle at 50% 50%,#0000 0 5px,#0000001a 5px 6px),radial-gradient(circle at 50% 50%,#7a5d10 0 7%,#f3d36a 9%,#d4a72c 45%,#a17818 75%,#6e520e);color:#2a1f00;border:3px solid var(--rim,#c9a227);box-shadow:0 5px 12px #0008}
+.kit .cym.sm{font-size:13px}
+.kit .pad small{font-size:11px;opacity:.75}
+.kit .pad.on{transform:scale(.93);filter:brightness(1.3)}
 .pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .pad{min-height:92px;border-radius:18px;font-weight:700;font-size:17px;color:#fff;border:0;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .04s}
 .pad small{display:block;font-weight:500;font-size:12px;opacity:.8}
@@ -243,13 +265,14 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   <div class="dmode"><button id="dmLearn" aria-pressed="false">기초 강의</button><button id="dmPrac" aria-pressed="true">연습</button><button id="dmGame" aria-pressed="false">게임</button></div>
   <div class="dscreen"><div class="fig"><canvas id="dcv"></canvas></div>
     <div class="dhud"><div><span id="dhL">패턴</span><b id="dhT">8비트</b></div><div style="text-align:right"><span id="dhR">정확도</span><b id="dhS">—</b></div></div></div>
-  <div class="pads">
-    <button class="pad" data-l="0" style="background:#2f7dff">하이햇<small>D</small></button>
-    <button class="pad" data-l="1" style="background:#d9a400;color:#1d1a00">스네어<small>F</small></button>
-    <button class="pad" data-l="2" style="background:#1fa774">탐<small>J</small></button>
-    <button class="pad" data-l="3" style="background:#56657a">킥<small>K</small></button>
+  <div class="kit">
+    <button class="pad cym" data-x="crash" style="left:69%;top:0;width:30%">크래시<small>스페이스</small></button>
+    <button class="pad cym" data-l="0" style="left:1%;top:21%;width:30%;--rim:#2f7dff">하이햇<small>D</small></button>
+    <button class="pad cym sm" data-x="open" style="left:5%;top:60%;width:20%;--rim:#1d4f8f">오픈<small>S</small></button>
+    <button class="pad drm" data-l="2" style="left:36%;top:3%;width:28%;--rim:#1fa774">탐<small>J</small></button>
+    <button class="pad drm" data-l="1" style="left:27%;top:41%;width:32%;--rim:#d9a400">스네어<small>F</small></button>
+    <button class="pad kick" data-l="3" style="left:58%;top:42%;width:41%;--rim:#56657a">킥<small>K</small></button>
   </div>
-  <div class="pads2"><button class="pad" data-x="open" style="background:#1d4f8f">오픈 하이햇<small>S</small></button><button class="pad" data-x="crash" style="background:#3c4a5e">크래시<small>스페이스</small></button></div>
   <div class="panel">
     <div class="row" id="dPracRow">
       <div class="lab">따라 칠 패턴 — 떨어지는 노트가 노란 선에 닿을 때 패드를 치세요</div>
@@ -512,8 +535,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  $('#rBlocks').innerHTML=notes.map(n=>'<i style="background:'+col(n.f?n.g/n.f:0)+'" title="'+SOL[n.m0%12]+'"></i>').join('');
  $('#rFb').innerHTML=feedback();
  $('#ov').classList.add('on');$('#again').focus();
- let v=0;const tick=()=>{v=Math.min(r.s,v+Math.max(1,Math.ceil((r.s-v)/8)));$('#rN').textContent=v;if(v<r.s)setTimeout(tick,40)};tick();
- [72,76,79,84].forEach((m,i)=>tone(hz(m),ac.currentTime+.1+i*.1,i===3?.5:.12,.15,'square',ac.destination))}
+ let v=0;const tick=()=>{v=Math.min(r.s,v+Math.max(1,Math.ceil((r.s-v)/8)));$('#rN').textContent=v;if(v<r.s)setTimeout(tick,40)};tick()}
 
 async function startSong(){if(playing||syncing)return;{const v=$('#bgm video');if(v)v.play().catch(()=>{})}if(!await mic())return;$('.screen').scrollIntoView({behavior:'smooth',block:'start'});mode='mic';prep();
  if(song.audio){status('원곡 불러오는 중…');const b=await getBuf(song);if(!b)return;const c=song.off!=null?null:song.seg?{s:song.seg.s,e:song.seg.e}:cutOf(song,b);let pb=b,d=0;usingMr=false;if(mrOn&&song.mr){const mb=await getMr(song);if(mb){pb=mb;d=song.mr.d||0;usingMr=true}}curD=d;begin(ac.currentTime+.3-(c?c.s:0),0,pb,c,d);mvStart();status((usingMr?'반주 파일로':mrOn&&b.numberOfChannels>=2?'목소리를 줄인 반주로':'원곡으로')+' 부르는 중 — 이어폰을 끼세요.'+(mrOn&&b.numberOfChannels<2?' (이 파일은 모노라서 목소리를 줄일 수 없어요)':''))}
@@ -560,7 +582,7 @@ function timeLyr(lines,s){const L=lines.length;if(!L)return null;const ls=s.list
   const near=st.reduce((b,v)=>Math.abs(v-t)<Math.abs(b-t)?v:b,1e9);if(Math.abs(near-t)<1.5)t=near;t=Math.max(t,prev+.3);prev=t;return{x,t}})}
 function addSong(fr,fd,raw,extra){const r=segment(fr,fd,raw);if(!r){status('멜로디를 충분히 못 잡았어요. 노랫소리가 또렷한 파일로 다시 해 주세요.',true);return null}
  const s={id:'u'+Date.now(),title:($('#nTitle').value.trim()||'내 노래 '+(USER.length+1)),sub:raw?'원곡 · '+r.list.length+'음':'내가 부른 멜로디',bpm:60,user:true,...r,...extra};
- const ly=timeLyr(lyrLines(),s);if(ly)s.lyr=ly;else if(s.lyr&&s.lyr.length&&raw){s.lyrSrc='screen';const L=gate(s.list,s.lyr);if(L!==s.list){s.list=L;s.phr=mkPhr(L)}}
+ const ly=timeLyr(lyrLines(),s);if(ly)s.lyr=ly;else if(s.lyr&&s.lyr.length&&raw){s.lyrSrc='screen';s.ocrV=OCR_V;const L=gate(s.list,s.lyr);if(L!==s.list){s.list=L;s.phr=mkPhr(L)}}
  USER.push(s);saveUser();song=s;key=0;tempo=1;$('#kV').textContent='키 0';$('#sV').textContent='템포 100%';$('#nTitle').value='';$('#nLyr').value='';songs();prep();if(!ac)draw(-1.5,0);
  status('「'+s.title+'」 완성! ▶ 시작을 눌러 바로 불러 보세요.'+(s.lyr?' 가사가 엇나가면 「가사 타이밍 맞추기」를 쓰세요.':''));return s}
 $('#recBtn').onclick=async()=>{if(rec){const r=rec;rec=null;$('#recBtn').textContent='● 불러서 만들기';lock(false);$('#go').disabled=false;addSong(r,1/60,false);return}
@@ -896,7 +918,11 @@ async function aiSave(k,L,R,ab){const bl=(await encOpus(L,R,44100))||encWav(L,R,
  const sib=USER.filter(u=>(u.srcId||u.id)===k);sib.forEach(u=>{u.mr={d:0,ai:1}});saveUser();
  aiPend.push(()=>vocalMelody(k,ab,mb,0));await aiFlush();aiBar('「'+(sib[0]?sib[0].title.replace(/ \(\d+\)$/,''):'')+'」 AI 분리 완료! 이제 목소리를 뺀 반주로 부르고, 음정 막대도 목소리만으로 다시 만들었어요.');setTimeout(()=>{if(!aiW&&!aiCur)aiBar()},10000)}
 let aiFl=false;async function aiFlush(){if(aiFl||playing||!aiPend.length)return;aiFl=true;const st=$('#status').textContent,er=$('#status').classList.contains('err');try{while(aiPend.length&&!playing){const f=aiPend.shift();try{await f()}catch(e){}}if(!playing)prep()}finally{aiFl=false}status(st,er)}
-function aiTick(){if(aiW){aiW.postMessage({type:playing?'pause':'resume'});return}if(aiCur)return;aiFlush();if(!aiOn||playing||!ac)return;const sg=aiNextSong();if(sg)aiRun(sg)}
+const OCR_V=2;let ocrBusy=false;
+async function ocrNext(){if(ocrBusy||playing||!ac)return false;const done=new Set(JSON.parse(localStorage.getItem('kb-ocr-tried')||'[]'));const sg=USER.find(u=>u.audio&&u.lyrSrc==='screen'&&(u.ocrV||1)<OCR_V&&!done.has(u.srcId||u.id));if(!sg)return false;
+ const k=sg.srcId||sg.id;done.add(k);localStorage.setItem('kb-ocr-tried',JSON.stringify([...done]));ocrBusy=true;const st=$('#status').textContent;aiBar('화면 가사를 새 방식으로 다시 읽는 중: '+sg.title.replace(/ \(\d+\)$/,''));
+ try{const ok=await reread(sg);aiBar(ok?'「'+sg.title.replace(/ \(\d+\)$/,'')+'」 가사를 새 방식으로 다시 읽었어요 (일본어·외국어 포함).':null);if(ok)setTimeout(()=>{if(!aiW&&!aiCur&&!ocrBusy)aiBar()},8000)}catch(e){aiBar()}finally{ocrBusy=false}return true}
+function aiTick(){if(aiW){aiW.postMessage({type:playing?'pause':'resume'});return}if(aiCur||ocrBusy)return;aiFlush();if(playing||!ac)return;const sg=aiOn?aiNextSong():null;if(sg){aiRun(sg);return}ocrNext()}
 setInterval(aiTick,2000);
 $('#aiTog').onclick=()=>{aiOn=!aiOn;try{localStorage.setItem('kb-ai',aiOn?'1':'0')}catch(e){}aiTogLab();if(!aiOn&&aiW){aiW.terminate();aiW=null;aiCur=null;aiBar()}else if(aiOn){aiSetFail([]);aiTick()}};aiTogLab();
 // ---- 구글 드라이브 자동 동기화 (drive.file: 이 앱이 만든 파일만 접근) ----
@@ -943,6 +969,86 @@ async function gdSync(interactive){if(gdBusy){gdAgain=true;return}if(!gdOn&&!int
 let gdTouched=false;document.addEventListener('pointerdown',()=>{if(gdTouched||!gdOn||!GD_CID)return;gdTouched=true;gdSync(false)},{capture:true});
 let gdT=null;function gdSoon(){if(!gdOn||!GD_CID||!gdTouched)return;clearTimeout(gdT);gdT=setTimeout(()=>gdSync(false),30000)}
 $('#gdBtn').onclick=()=>{if(!GD_CID){status('구글 드라이브 연결은 구글 쪽 등록을 마치면 켜져요.',true);return}if(gdOn){if(!confirm('구글 드라이브 동기화를 끌까요? (드라이브에 올라간 노래는 그대로 남아요)')){gdSync(true);return}gdOn=false;localStorage.setItem('kb-gd','0');gdLab();return}gdSync(true)};gdLab();
+// ---- 기초 강의: 자세 · 호흡 · 발성 · 음정 · 표현 · 목 관리 ----
+const VL=[
+ {ch:'준비',id:'p1',t:'자세',kind:'info',goal:'노래하기 좋은 몸 만들기',what:'자세가 무너지면 숨이 짧아지고 목에 힘이 들어가요. 서서 부를 때도 앉아서 부를 때도 아래 다섯 가지만 확인하세요.',
+  steps:['발은 어깨너비, 무릎은 살짝 풀어요 (쭉 펴서 잠그지 않기).','허리는 세우고, 정수리를 실로 위에서 당기는 느낌.','어깨는 한 번 올렸다가 툭 떨어뜨려서 힘을 빼요.','턱은 살짝 당기고, 고음에서 턱을 들지 않아요.','휴대폰은 눈높이에 — 화면을 내려다보면 목이 접혀요.'],tips:['거울 앞에서 한 번 확인해 보세요.','앉아서 부를 땐 의자 앞쪽에 걸터앉으면 숨쉬기 편해요.']},
+ {ch:'준비',id:'p2',t:'목 관리',kind:'info',goal:'목 상하지 않게 연습하는 법',what:'성대는 근육이라 무리하면 쉬고, 계속 무리하면 결절이 생길 수 있어요. 연습만큼 관리도 실력이에요.',
+  steps:['연습 전에 5분 워밍업 (립트릴·허밍) — 바로 고음부터 지르지 않기.','미지근한 물을 자주 조금씩. 차가운 물·카페인·술은 목을 마르게 해요.','목이 따갑거나 쉰 소리가 나면 그날은 쉬어요. 속삭이는 것도 목에 부담이에요.','한 번에 오래보다 하루 20~30분씩 자주가 좋아요.','소리 지르기·헛기침을 줄여요. 목이 간지러우면 침을 삼켜요.'],tips:['쉰 목소리가 2주 넘게 가면 이비인후과에 가 보세요.']},
+ {ch:'호흡',id:'b1',t:'복식호흡',kind:'breath',goal:'「스-」를 15초 이상 고르게',what:'노래의 힘은 목이 아니라 숨에서 나와요. 배(횡격막)로 숨을 쉬면 길고 안정적인 소리를 낼 수 있어요.',
+  steps:['한 손을 배꼽 위에 올려요.','코로 4초 들이쉬어요. 가슴·어깨는 그대로, 배만 불룩.','4초 참아요.','이를 살짝 물고 「스-」로 최대한 길고 고르게 내쉬어요.'],tips:['어깨가 올라가면 가슴으로 쉬는 거예요.','수도꼭지를 조금만 연 것처럼 일정하게.']},
+ {ch:'호흡',id:'b2',t:'끊어 내쉬기 「스! 스! 스!」',kind:'burst',voiced:false,sec:10,need:12,goal:'10초 동안 짧고 강한 「스!」 12번 이상',what:'배를 툭툭 쳐서 숨을 끊어 내보내는 연습이에요. 박자에 맞춰 힘 있게 들어가는 힘(호흡 지지)을 길러요.',
+  steps:['배에 손을 올리고 숨을 채워요.','「스!」 짧게 — 그 순간 배가 안으로 툭 들어가야 해요.','사이사이 숨은 저절로 조금씩 들어오게 둬요.','일정한 간격으로 반복해요.'],tips:['목이 아니라 배로 끊어요.','처음엔 천천히, 되면 빠르게.']},
+ {ch:'발성',id:'s1',t:'립트릴 (입술 떨기)',kind:'sustain',sec:8,goal:'「부르르」 하며 음을 8초 이어 가기',what:'입술을 떨면서 소리를 내면 목에 힘이 빠지고 숨과 소리가 연결돼요. 가수들의 기본 워밍업이에요.',
+  steps:['입술을 가볍게 다물고 힘을 빼요.','숨을 내쉬며 「부르르르」 입술을 떨어요.','떨림이 되면 편한 높이로 「음-」 소리를 얹어요.','끊기지 않게 8초.'],tips:['안 떨리면 양 볼을 손가락으로 살짝 받쳐요.','숨을 세게 밀면 금방 끊겨요.']},
+ {ch:'발성',id:'s2',t:'허밍 (공명 찾기)',kind:'sustain',sec:10,goal:'「음-」을 10초 흔들림 없이',what:'입을 다물고 「음-」 하면 소리가 코와 얼굴 앞쪽에서 울려요. 이 울림(공명)이 소리를 멀리 보내 줘요.',
+  steps:['입을 다물고 이는 살짝 떼요.','편한 높이로 「음-」.','코와 입술 주변이 간질간질 울리는 곳을 찾아요.','같은 높이로 10초.'],tips:['목이 조이면 더 작게, 더 낮게.','안 느껴지면 「음-마-」로 열었다 닫아 봐요.']},
+ {ch:'발성',id:'s3',t:'모음 바꾸기 「아-에-이-오-우」',kind:'sustain',sec:12,goal:'모음만 바꾸고 음 높이는 그대로 12초',what:'가사를 부르면 모음이 계속 바뀌는데, 그때마다 음이 흔들리면 노래가 불안해져요. 입 모양만 바꾸고 소리는 그대로 두는 연습이에요.',
+  steps:['편한 높이를 하나 정해요.','「아-에-이-오-우」를 2초씩 천천히 이어서.','한 번 더 반복해요.','음 높이와 크기가 그대로인지 들어 보세요.'],tips:['「이」에서 소리가 얇아지기 쉬워요. 입 안을 넓게.','턱은 많이 움직이지 말고 입술과 혀로.']},
+ {ch:'발성',id:'s4',t:'스타카토 「하! 하! 하!」',kind:'burst',voiced:true,sec:10,need:10,goal:'음이 있는 짧은 「하!」 10번 이상',what:'소리를 짧게 정확히 시작하는 연습이에요. 첫 음이 늦거나 미끄러지지 않고 「딱」 하고 들어가게 해 줘요.',
+  steps:['편한 높이로 「하!」 짧게.','배가 툭 들어가며 소리가 나게.','소리 사이엔 완전히 끊어요.','같은 높이로 10번 이상.'],tips:['목으로 「억」 하고 막지 말고 숨으로 시작해요.','웃음소리 「하하하」 느낌이면 좋아요.']},
+ {ch:'음정',id:'m1',t:'음 듣고 따라 하기',kind:'match',goal:'들려주는 음 3개를 ±50센트 안으로',what:'음정이 불안한 가장 큰 이유는 귀로 들은 음을 목으로 옮기는 연결이 약해서예요. 들려주는 음을 듣고 같은 높이로 따라 내요.',
+  steps:['이어폰을 끼면 더 정확해요.','「띠-」 소리가 나오면 잘 들어요.','「따라 하세요」가 나오면 「아-」로 같은 높이를 내요.','3번 반복해요.'],tips:['높은지 낮은지 모르겠으면 아주 작게 허밍으로 먼저 맞춰 보세요.','한 옥타브 위나 아래로 내도 맞게 쳐 줘요.']},
+ {ch:'음정',id:'m2',t:'사이렌',kind:'siren',sec:8,goal:'낮은 음 ↔ 높은 음 한 옥타브 이상 부드럽게',what:'낮은 소리와 높은 소리 사이를 끊김 없이 미끄러지면 음역 사이 「꺾이는 곳」이 부드러워져요. 고음의 기초예요.',
+  steps:['「우-」나 「응-」으로 시작.','편한 낮은 음에서 사이렌처럼 높은 음까지 천천히.','다시 천천히 내려와요.','8초 동안 두세 번.'],tips:['꺾이는 곳에서 소리를 줄이면 넘어가기 쉬워요.','억지로 높이 가지 말고 편한 만큼만.']},
+ {ch:'음정',id:'m3',t:'롱톤 「아-」',kind:'sustain',sec:12,goal:'입을 열고 「아-」 12초 같은 음으로',what:'입을 연 상태에서도 숨과 음을 고르게 유지하는 연습이에요. 실제 노래 소리로 옮기는 단계예요.',
+  steps:['복식호흡으로 숨을 채워요.','하품하듯 목 안쪽을 열고 「아-」.','허밍 때의 울림을 유지하면서 12초.','끝까지 크기도 일정하게.'],tips:['손가락 두 개가 들어갈 만큼 입을 열어요.','끝에서 음이 떨어지면 숨 부족 — 호흡으로 돌아가요.']},
+ {ch:'표현',id:'e1',t:'크레센도·데크레센도',kind:'dyn',sec:9,goal:'작게 → 크게 → 작게, 음은 그대로',what:'같은 음을 작게 시작해서 키웠다가 다시 줄이는 연습이에요. 크게 할 때 음이 올라가고, 작게 할 때 음이 떨어지는 버릇을 잡아 줘요.',
+  steps:['편한 높이로 「아-」를 아주 작게 시작해요.','3초 동안 점점 크게.','다음 3초는 크게 유지하다가','마지막 3초 동안 점점 작게.'],tips:['크게 = 숨을 더 많이, 목에 힘 X.','작게 할 때도 소리가 꺼지지 않게 숨을 받쳐요.']},
+ {ch:'표현',id:'e2',t:'비브라토 기초',kind:'vib',sec:8,goal:'1초에 4~7번 고르게 떨리는 음',what:'비브라토는 음을 위아래로 살짝 규칙적으로 흔드는 기술이에요. 억지로 만들기보다 롱톤이 안정된 뒤에 연습해요.',
+  steps:['롱톤으로 「아-」를 내요.','음을 아주 조금 「높-낮-높-낮」 천천히 흔들어요 (1초에 2~3번).','익숙해지면 조금씩 빠르게 (1초에 5번쯤).','8초 동안 일정하게.'],tips:['배가 아니라 소리의 높이가 흔들리는 거예요.','너무 크게 흔들면 음정이 틀린 것처럼 들려요.']}];
+let vCur=null,vRun=null;
+function vDone(){try{return new Set(JSON.parse(localStorage.getItem('kb-vles')||'[]'))}catch(e){return new Set()}}
+function vMark(id){const d=vDone();d.add(id);try{localStorage.setItem('kb-vles',JSON.stringify([...d]))}catch(e){}}
+function vRender(){const d=vDone(),L=$('#vList');L.innerHTML='';let ch='';VL.forEach(l=>{if(l.ch!==ch){ch=l.ch;const h=document.createElement('div');h.className='lab';h.style.cssText='width:100%;margin-top:6px';h.textContent=ch;L.appendChild(h)}
+  const b=document.createElement('button');b.className='chip'+(vCur===l?' on':'');b.innerHTML=esc(l.t)+(d.has(l.id)?' ✓':'')+'<small>'+esc(l.goal)+'</small>';b.onclick=()=>{if(vRun)vStop();vCur=l;vRender();vShow()};L.appendChild(b)});
+ $('#vProg').textContent='('+[...d].filter(x=>VL.some(l=>l.id===x)).length+' / '+VL.length+' 통과)'}
+function vShow(){const l=vCur,p=$('#vPanel');if(!l){p.hidden=true;return}p.hidden=false;$('#vT').textContent=l.ch+' · '+l.t;$('#vWhat').textContent=l.what;$('#vSteps').innerHTML=l.steps.map(s=>'<li>'+esc(s)+'</li>').join('');$('#vTips').innerHTML=l.tips.map(s=>'<li>'+esc(s)+'</li>').join('');$('#vGoal').textContent='목표: '+l.goal;$('#vRes').textContent='';
+ const info=l.kind==='info';$('#vCirW').hidden=info;$('#vBig').hidden=info;$('#vGo').textContent=info?(vDone().has(l.id)?'읽었어요 ✓':'다 확인했어요 ✓'):'▶ 시작';vCircle(0,'');try{p.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}
+function vCircle(sc,txt,col){const c=$('#vCir');c.style.transform='scale('+(.45+.55*Math.max(0,Math.min(1,sc)))+')';c.style.background=col||'#3b82f6';$('#vBig').textContent=txt}
+function vStop(msg){if(vRun){cancelAnimationFrame(vRun.raf);vRun=null}if(vCur&&vCur.kind!=='info')$('#vGo').textContent='▶ 시작';if(msg)$('#vRes').innerHTML=msg}
+function nm(m){return['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'][((m%12)+12)%12]+(Math.floor(m/12)-1)}
+function vMid(){return +localStorage.getItem('kb-vmid')||57}
+async function vStart(){const l=vCur;if(!l)return;if(l.kind==='info'){vMark(l.id);vRender();$('#vGo').textContent='읽었어요 ✓';const nx=VL[VL.indexOf(l)+1];$('#vRes').innerHTML=nx?'다음: '+esc(nx.t):'';return}
+ if(vRun){vStop('그만뒀어요.');return}if(playing){status('노래를 멈춘 뒤에 시작해 주세요.',true);return}if(!await mic())return;
+ const b=new Float32Array(2048),t0=ac.currentTime+.05;vRun={raf:0,fr:[],tg:[]};$('#vGo').textContent='■ 그만';$('#vRes').textContent='';
+ let ph;if(l.kind==='breath')ph=[['코로 들이쉬기',4,'in'],['참기',4,'hold'],['「스-」 길게 내쉬기',25,'out']];
+ else if(l.kind==='match'){const mid=vMid(),offs=[0,3,-2].map(o=>mid+o+Math.round(Math.random()*2-1));vRun.tg=offs;ph=[];offs.forEach((m,i)=>{ph.push(['들어 보세요 ('+(i+1)+'/3)',1.6,'listen',m]);ph.push(['따라 하세요 「아-」',3,'out',m,i])});offs.forEach((m,i)=>tone(hz(m),t0+i*4.6,1.4,.2,'triangle',ac.destination))}
+ else ph=[['숨 채우기',3,'in'],[l.kind==='siren'?'낮은 음 → 높은 음 → 낮은 음':l.kind==='dyn'?'작게 → 크게 → 작게':l.kind==='burst'?(l.voiced?'「하!」 짧게 반복':'「스!」 짧게 반복'):'소리 내기',l.sec,'out']];
+ let quiet=0,last=ac.currentTime;
+ const step=()=>{if(!vRun)return;vRun.raf=requestAnimationFrame(step);const now=ac.currentTime,t=now-t0,dt=Math.min(.1,now-last);last=now;let acc=0,cur=null,pt=0;for(const p of ph){if(t<acc+p[1]){cur=p;pt=t-acc;break}acc+=p[1]}
+  if(!cur){vFinish(l);return}if(t<0)return;
+  an.getFloatTimeDomainData(b);let r=0;for(let i=0;i<b.length;i+=4)r+=b[i]*b[i];r=Math.sqrt(r/(b.length/4));
+  if(cur[2]==='in'){vCircle(pt/cur[1],cur[0]+' '+Math.ceil(cur[1]-pt),'#3b82f6');return}
+  if(cur[2]==='hold'){vCircle(1,cur[0]+' '+Math.ceil(cur[1]-pt),'#eab308');return}
+  if(cur[2]==='listen'){vCircle(.6,cur[0]+' · '+nm(cur[3]),'#eab308');return}
+  const f=detect(b,ac.sampleRate,.5,.004),m=f>0?69+12*Math.log2(f/440):null;vRun.fr.push({t:pt,dt,r,m,i:cur[4]});
+  if(l.kind==='breath'){vCircle(1-pt/20,cur[0]+' · '+pt.toFixed(1)+'초','#22c55e');if(r>.004)quiet=0;else if(pt>1.5){quiet+=dt;if(quiet>.8){vFinish(l);return}}}
+  else if(l.kind==='burst'){vCircle(Math.min(1,r*30),cur[0]+' · '+Math.ceil(cur[1]-pt)+'초','#22c55e')}
+  else if(l.kind==='match'){const d=m!=null?((m-cur[3])%12+18)%12-6:null;vCircle(m!=null?1-Math.min(1,Math.abs(d)/3):.4,cur[0]+(m!=null?' · '+(Math.abs(d)<.5?'맞아요':d>0?'높아요 ▼':'낮아요 ▲'):''),m!=null&&Math.abs(d)<.5?'#22c55e':'#64748b')}
+  else vCircle(m!=null?.55+.45*Math.min(1,r*30):.45,cur[0]+' · '+Math.ceil(cur[1]-pt)+'초'+(m!=null?' · '+nm(Math.round(m)):''),m!=null?'#22c55e':'#64748b')};
+ step()}
+function vFinish(l){const F=vRun?vRun.fr:[],tg=vRun?vRun.tg:[];vStop();let ok=false,h='';const V=F.filter(x=>x.m!=null),dur=V.reduce((a,x)=>a+x.dt,0),ms=V.map(x=>x.m).sort((a,b)=>a-b),med=ms[ms.length>>1]||0;
+ const none='목소리가 안 잡혔어요. 마이크 가까이에서 조금 더 크게 해 보세요.';
+ if(l.kind==='breath'){const on=F.filter(x=>x.r>.004);let end=0;for(const x of F)if(x.r>.004)end=x.t;const rs=on.map(x=>x.r),mu=rs.reduce((a,b)=>a+b,0)/(rs.length||1),cv=rs.length?Math.sqrt(rs.reduce((a,b)=>a+(b-mu)**2,0)/rs.length)/mu:1;
+  ok=end>=15&&cv<.6;h=end<1?'소리가 안 잡혔어요. 마이크 가까이에서 「스-」를 조금 더 크게 내 보세요.':'<b>'+end.toFixed(1)+'초</b> 동안 내쉬었어요. '+(end>=15?'길이 통과!':'15초가 목표예요.')+' 고르기: '+(cv<.35?'아주 고름':cv<.6?'괜찮음':'들쭉날쭉 — 숨을 조금씩 일정하게')+'.'}
+ else if(l.kind==='burst'){const rs=F.map(x=>x.r).sort((a,b)=>a-b),fl=rs[Math.floor(rs.length*.2)]||0,hiTh=Math.max(.006,fl*3),loTh=Math.max(.003,fl*1.6);let n=0,on=false,st=0,longs=0;
+  for(const x of F){if(!on&&x.r>hiTh&&(!l.voiced||x.m!=null)){on=true;st=x.t;n++}else if(on&&x.r<loTh){on=false;if(x.t-st>.6)longs++}}
+  ok=n>=l.need&&longs<=n/3;h=n?'<b>'+n+'번</b> 끊어서 냈어요 (목표 '+l.need+'번). '+(longs>n/3?'소리가 길게 이어진 게 많아요. 더 짧게 「툭」 끊어 보세요.':'짧게 잘 끊었어요.'):(l.voiced?none:'소리가 안 잡혔어요.')}
+ else if(l.kind==='match'){const res=tg.map((t,i)=>{const v=F.filter(x=>x.i===i&&x.m!=null&&x.t>.6).map(x=>x.m).sort((a,b)=>a-b);if(v.length<10)return null;const mm=v[v.length>>1];return (((mm-t)%12)+18)%12-6});
+  const good=res.filter(d=>d!=null&&Math.abs(d)<=.5).length;ok=good>=3;h=res.map((d,i)=>(i+1)+'번째 ('+nm(tg[i])+'): '+(d==null?'소리 없음':Math.abs(d)<=.5?'맞음 ✓ ('+(d>=0?'+':'')+Math.round(d*100)+'센트)':(d>0?'높음 ':'낮음 ')+Math.abs(Math.round(d*100))+'센트')).join('<br>')+'<br>'+(ok?'귀와 목이 잘 연결돼 있어요!':'틀린 쪽(높음/낮음)이 한쪽으로 몰리면 그 방향 버릇이 있는 거예요.')}
+ else if(!V.length)h=none;
+ else if(l.kind==='siren'){const lo=ms[Math.floor(ms.length*.05)],hi=ms[Math.floor(ms.length*.95)],rg=hi-lo;ok=rg>=12&&dur>=l.sec*.6;h='음역 <b>'+nm(Math.round(lo))+' ~ '+nm(Math.round(hi))+'</b> ('+(rg/12).toFixed(1)+'옥타브)를 오갔어요. '+(rg>=12?'통과!':'한 옥타브(12음)가 목표예요. 꺾이는 곳에서 소리를 작게 해 보세요.')}
+ else if(l.kind==='dyn'){const T=l.sec,seg=a=>{const s=V.filter(x=>x.t>=a*T/3&&x.t<(a+1)*T/3).map(x=>x.r);return s.length?s.reduce((p,q)=>p+q,0)/s.length:0},a0=seg(0),a1=seg(1),a2=seg(2),sd=Math.sqrt(V.reduce((a,x)=>a+(x.m-med)**2,0)/V.length)*100;
+  const up=a1>a0*1.4,dn=a1>a2*1.4;ok=up&&dn&&sd<60;h='크기 변화: 처음 '+(a0*1000|0)+' → 가운데 '+(a1*1000|0)+' → 끝 '+(a2*1000|0)+'. '+(up&&dn?'작게-크게-작게가 잘 됐어요.':!up?'가운데에서 더 크게 키워 보세요.':'끝에서 더 작게 줄여 보세요.')+' 음 흔들림 '+Math.round(sd)+'센트'+(sd<60?' — 좋아요.':' — 크기를 바꿀 때 음이 같이 움직여요.')}
+ else if(l.kind==='vib'){const xs=V.map(x=>x.m),sm=xs.map((_,i)=>{let a=0,c=0;for(let j=Math.max(0,i-15);j<Math.min(xs.length,i+16);j++){a+=xs[j];c++}return a/c}),d=xs.map((x,i)=>x-sm[i]);let zc=0;for(let i=1;i<d.length;i++)if((d[i-1]<0)!==(d[i]<0))zc++;
+  const rate=dur>0?zc/2/dur:0,depth=Math.sqrt(d.reduce((a,x)=>a+x*x,0)/(d.length||1))*141;ok=dur>=l.sec*.6&&rate>=4&&rate<=7.5&&depth>=15&&depth<=120;h='떨림 속도 <b>1초에 '+rate.toFixed(1)+'번</b>, 폭 약 '+Math.round(depth)+'센트. '+(rate<4?'조금 더 빠르게 흔들어 보세요.':rate>7.5?'너무 빨라요(떨리는 소리처럼 들려요). 천천히.':depth<15?'폭이 너무 작아요. 조금 더 크게.':depth>120?'폭이 너무 커요. 작게.':'자연스러운 비브라토예요!')}
+ else{const sd=Math.sqrt(V.reduce((a,x)=>a+(x.m-med)**2,0)/V.length)*100,need=l.sec*.75;ok=dur>=need&&sd<45;try{localStorage.setItem('kb-vmid',String(Math.round(med)))}catch(e){}
+  h='<b>'+dur.toFixed(1)+'초</b> 소리가 이어졌어요 (목표 '+need.toFixed(0)+'초 이상, 높이 '+nm(Math.round(med))+'). 음 흔들림 '+Math.round(sd)+'센트 — '+(sd<25?'아주 안정적':sd<45?'괜찮아요':'흔들려요. 숨을 일정하게, 목에 힘을 빼 보세요')+'.'}
+ if(ok){vMark(l.id);const nx=VL[VL.indexOf(l)+1];h='<p style="font-weight:700;font-size:17px;margin:0 0 4px">통과! ✓</p>'+h+(nx?'<br>다음: '+esc(nx.t):'<br>기초 과정을 모두 마쳤어요! 이제 트레이닝(롱톤·음계·도약·고음)과 노래로 넘어가세요.')}
+ else h='<p style="font-weight:700;font-size:17px;margin:0 0 4px">조금만 더!</p>'+h;
+ $('#vRes').innerHTML=h;vRender()}
+$('#vGo').onclick=vStart;vRender();
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
 function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let len=2;len<=n;len<<=1){const a=(inv?2:-2)*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j,l=k+len/2,tr=re[l]*cr-im[l]*ci,ti=re[l]*ci+im[l]*cr;re[l]=re[k]-tr;im[l]=im[k]-ti;re[k]+=tr;im[k]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
@@ -970,7 +1076,7 @@ function smoothNotes(L0){if(!L0||L0.length<3)return L0;let L=L0.map(n=>({...n}))
 async function reread(sg){const k=sg.srcId||sg.id,bl=await idb('get',k);if(!bl||!String(bl.type).startsWith('video')){status('영상(화면 녹화)으로 넣은 노래만 가사를 다시 읽을 수 있어요.',true);return false}
  const ab=await getBuf(sg);if(!ab)return false;const sib=USER.filter(u=>(u.srcId||u.id)===k),segs=sib.map(u=>u.seg||{s:0,e:ab.duration});
  const V=await vScan(bl,ab,segs,true);if(!V||!V.lyr||!V.lyr.length){status('화면에서 가사를 찾지 못했어요.',true);return false}let n=0;
- for(const u of sib){const a=u.seg?u.seg.s:0,z=u.seg?u.seg.e:1e9,ly=V.lyr.filter(l=>l.t>=a&&l.t<z);if(ly.length){u.lyr=ly;u.lyrSrc='screen';n+=ly.length}}saveUser();curPhr=-2;prep();status('화면 가사를 새 방식으로 다시 읽었어요 ('+n+'줄).');return true}
+ for(const u of sib){const a=u.seg?u.seg.s:0,z=u.seg?u.seg.e:1e9,ly=V.lyr.filter(l=>l.t>=a&&l.t<z);if(ly.length){u.lyr=ly;u.lyrSrc='screen';n+=ly.length}u.ocrV=OCR_V}saveUser();curPhr=-2;prep();status('화면 가사를 새 방식으로 다시 읽었어요 ('+n+'줄).');return true}
 function mkPhr(list){const phr=[];let ps=0;list.forEach((n,i)=>{const nx=list[i+1];if(!nx||nx.b-(n.b+n.d)>.45){phr.push([ps,i+1]);ps=i+1}});return phr}
 function gate(list,lyr){if(!lyr||lyr.length<3)return list;const T=lyr.map(l=>l.t).sort((a,b)=>a-b),a=T[0]-1.2,z=T[T.length-1]+7,gaps=[];for(let i=1;i<T.length;i++)if(T[i]-T[i-1]>8)gaps.push([T[i-1]+5,T[i]-1.2]);
  const out=list.filter(n=>n.b+n.d>a&&n.b<z&&!gaps.some(([x,y])=>n.b>x&&n.b+n.d<y));return out.length>=3?out:list}
