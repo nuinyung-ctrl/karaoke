@@ -201,6 +201,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <div class="lab">휴대폰을 바꿀 때 — 가벼운 백업은 멜로디·가사만 저장해요. 새 휴대폰에서 원곡이 필요하다고 나오면 같은 노래 파일만 골라 주면 돼요. 백업 파일을 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두고, 새 휴대폰에서 불러오면 노래·가사·원곡이 그대로 옮겨져요</div>
     <button id="aiTog">AI 목소리 분리 자동: 켜짐</button>
     <button id="reAll">내 노래 전부 음정 막대 다시 만들기</button>
+    <button id="gdBtn">구글 드라이브에 자동 저장 켜기</button>
     <button id="bkNew">새 노래만 백업</button>
     <button id="bkLite">가벼운 백업 (원곡 빼고, 몇 KB)</button>
     <button id="bkBtn">전체 백업 (원곡 포함)</button>
@@ -211,7 +212,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 47</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 48</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -391,7 +392,7 @@ let USER=[];try{USER=JSON.parse(localStorage.getItem('kb-user-songs')||'[]')}cat
 let HID=[];try{HID=JSON.parse(localStorage.getItem('kb-hidden')||'[]')}catch(e){}
 const ALL=()=>USER.slice().reverse().concat(SONGS.filter(x=>!HID.includes(x.id)));
 async function keep(){try{if(navigator.storage&&navigator.storage.persist){if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}}catch(e){}return false}
-function saveUser(){keep();try{bkNudge()}catch(e){}try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
+function saveUser(){keep();try{bkNudge();gdSoon()}catch(e){}try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
 let FOLD=[],curF='all';try{FOLD=JSON.parse(localStorage.getItem('kb-folders')||'[]')}catch(e){}
 function saveF(){try{localStorage.setItem('kb-folders',JSON.stringify(FOLD))}catch(e){}}
 function renderFolds(){const live=new Set(ALL().map(x=>x.id));$('#folds').innerHTML='<button class="ftab" data-f="all" aria-pressed="'+(curF==='all')+'">전체<small>'+ALL().length+'</small></button>'+FOLD.map(f=>'<button class="ftab" data-f="'+esc(f.id)+'" aria-pressed="'+(curF===f.id)+'">'+esc(f.name)+'<small>'+f.songs.filter(i=>live.has(i)).length+'</small></button>').join('')+'<button class="ftab" data-f="+">＋ 새 폴더</button>'}
@@ -890,6 +891,50 @@ let aiFl=false;async function aiFlush(){if(aiFl||playing||!aiPend.length)return;
 function aiTick(){if(aiW){aiW.postMessage({type:playing?'pause':'resume'});return}if(aiCur)return;aiFlush();if(!aiOn||playing||!ac)return;const sg=aiNextSong();if(sg)aiRun(sg)}
 setInterval(aiTick,2000);
 $('#aiTog').onclick=()=>{aiOn=!aiOn;try{localStorage.setItem('kb-ai',aiOn?'1':'0')}catch(e){}aiTogLab();if(!aiOn&&aiW){aiW.terminate();aiW=null;aiCur=null;aiBar()}else if(aiOn){aiSetFail([]);aiTick()}};aiTogLab();
+// ---- 구글 드라이브 자동 동기화 (drive.file: 이 앱이 만든 파일만 접근) ----
+const GD_CID='';// 구글 클라우드에서 만든 OAuth 클라이언트 ID
+const GD_API='https://www.googleapis.com/drive/v3',GD_UP='https://www.googleapis.com/upload/drive/v3';let gdTok=null,gdExp=0,gdTC=null,gdBusy=false,gdOn=localStorage.getItem('kb-gd')==='1',gdAgain=false;
+function gdLab(t){const b=$('#gdBtn');if(b)b.textContent=t||(gdOn?'구글 드라이브 동기화: 켜짐':'구글 드라이브에 자동 저장 켜기')}
+function gdSeen(){try{return new Set(JSON.parse(localStorage.getItem('kb-gd-seen')||'[]'))}catch(e){return new Set()}}
+function gdSetSeen(s){try{localStorage.setItem('kb-gd-seen',JSON.stringify([...s]))}catch(e){}}
+function gdScript(){return window.google&&google.accounts?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=()=>no(new Error('구글 로그인 화면을 불러오지 못했어요'));document.head.appendChild(s)})}
+async function gdToken(interactive){if(gdTok&&Date.now()<gdExp-60000)return gdTok;if(!GD_CID)throw new Error('아직 구글 쪽 등록이 안 끝났어요');await gdScript();
+ return new Promise((ok,no)=>{gdTC=google.accounts.oauth2.initTokenClient({client_id:GD_CID,scope:'https://www.googleapis.com/auth/drive.file',callback:r=>{if(r.error){no(new Error(r.error));return}gdTok=r.access_token;gdExp=Date.now()+(+r.expires_in||3600)*1000;ok(gdTok)},error_callback:e=>no(new Error(e&&e.type==='popup_closed'?'로그인 창을 닫았어요':'구글 로그인에 실패했어요'))});
+  gdTC.requestAccessToken({prompt:interactive?'consent':''})})}
+async function gdF(url,opt={}){const t=await gdToken(false);const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});if(r.status===401){gdTok=null;throw new Error('로그인이 만료됐어요')}if(!r.ok)throw new Error('드라이브 오류 '+r.status);return r}
+async function gdFolder(){let id=localStorage.getItem('kb-gd-folder');if(id)return id;
+ const q=encodeURIComponent("name='노래방 동기화' and mimeType='application/vnd.google-apps.folder' and trashed=false"),r=await (await gdF(GD_API+'/files?q='+q+'&fields=files(id)')).json();
+ id=r.files&&r.files[0]?r.files[0].id:(await (await gdF(GD_API+'/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'노래방 동기화',mimeType:'application/vnd.google-apps.folder'})})).json()).id;
+ localStorage.setItem('kb-gd-folder',id);return id}
+async function gdList(fid){const out={};let pt='';do{const r=await (await gdF(GD_API+'/files?q='+encodeURIComponent("'"+fid+"' in parents and trashed=false")+'&fields=nextPageToken,files(id,name)&pageSize=1000'+(pt?'&pageToken='+pt:''))).json();(r.files||[]).forEach(f=>out[f.name]=f.id);pt=r.nextPageToken||''}while(pt);return out}
+async function gdPut(fid,name,blob,id){const meta=id?{}:{name,parents:[fid]},r=await gdF((id?GD_UP+'/files/'+id:GD_UP+'/files')+'?uploadType=resumable',{method:id?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':blob.type||'application/octet-stream'},body:JSON.stringify(meta)});
+ const loc=r.headers.get('Location');const t=await gdToken(false),u=await fetch(loc,{method:'PUT',headers:{Authorization:'Bearer '+t,'Content-Type':blob.type||'application/octet-stream'},body:blob});if(!u.ok)throw new Error('올리기 실패 '+u.status);return (await u.json()).id}
+async function gdGet(id){return await (await gdF(GD_API+'/files/'+id+'?alt=media')).blob()}
+async function gdDel(id){try{await gdF(GD_API+'/files/'+id,{method:'DELETE'})}catch(e){}}
+function gdKeys(x){const k=x.srcId||x.id,a=[];if(x.audio)a.push(k);if(x.mr)a.push('mr-'+k);if(x.cover)a.push('cover-'+x.id);return a}
+async function gdSync(interactive){if(gdBusy){gdAgain=true;return}if(!gdOn&&!interactive)return;gdBusy=true;let up=0,dn=0,rm=0,rd=0;
+ try{if(interactive)await gdToken(true);const fid=await gdFolder(),files=await gdList(fid);gdLab('구글 드라이브 동기화 중…');
+  let idx={songs:[],folders:[]};if(files['index.json'])try{idx=JSON.parse(await (await gdGet(files['index.json'])).text())}catch(e){}
+  const seen=gdSeen(),rem=new Map((idx.songs||[]).filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x])),loc=new Map(USER.map(x=>[x.id,x]));
+  // 다른 기기에서 지운 노래 → 여기서도 지움
+  for(const id of [...loc.keys()])if(seen.has(id)&&!rem.has(id)){const x=loc.get(id);USER=USER.filter(u=>u.id!==id);loc.delete(id);rm++;const k=x.srcId||x.id;if(!USER.some(u=>(u.srcId||u.id)===k)){idb('del',k);idb('del','mr-'+k);idb('del','drum-'+k)}if(x.cover)idb('del','cover-'+x.id);FOLD.forEach(f=>{f.songs=f.songs.filter(i=>i!==id)})}
+  // 여기서 지운 노래 → 드라이브에서도 지움
+  for(const id of [...rem.keys()])if(seen.has(id)&&!loc.has(id)){const x=rem.get(id);rem.delete(id);const shared=[...rem.values(),...loc.values()].some(o=>(o.srcId||o.id)===(x.srcId||x.id));for(const n of gdKeys(x)){if(shared&&!n.startsWith('cover-'))continue;if(files[n]){await gdDel(files[n]);delete files[n]}}rd++}
+  // 드라이브에만 있는 노래 → 받아오기
+  for(const [id,x] of rem)if(!loc.has(id)){for(const n of gdKeys(x))if(files[n]&&!(await idb('get',n))){gdLab('노래 받는 중: '+x.title);await idb('put',n,await gdGet(files[n]))}USER.push(x);loc.set(id,x);dn++}
+   else{const l=loc.get(id);if(x.mr&&!l.mr&&files['mr-'+(x.srcId||x.id)]){await idb('put','mr-'+(x.srcId||x.id),await gdGet(files['mr-'+(x.srcId||x.id)]));l.mr=x.mr;l.list=x.list;l.phr=x.phr;dn++}}
+  // 여기만 있는 파일 → 올리기
+  for(const x of loc.values())for(const n of gdKeys(x))if(!files[n]){const bl=await idb('get',n);if(bl){gdLab('드라이브에 올리는 중: '+x.title);files[n]=await gdPut(fid,n,bl);up++}}
+  const songsOut=[...loc.values()],ib=new Blob([JSON.stringify({v:1,songs:songsOut,folders:FOLD,at:Date.now()})],{type:'application/json'});
+  if(files['index.json'])await gdPut(fid,'index.json',ib,files['index.json']);else await gdPut(fid,'index.json',ib);
+  if(Array.isArray(idx.folders))for(const f of idx.folders){if(!f||typeof f.name!=='string'||!Array.isArray(f.songs))continue;const o=FOLD.find(y=>y.name===f.name);if(o)f.songs.forEach(i=>{if(typeof i==='string'&&!o.songs.includes(i))o.songs.push(i)});else FOLD.push({id:'f'+Date.now()+Math.random().toString(36).slice(2,6),name:f.name.slice(0,30),songs:f.songs.filter(i=>typeof i==='string')})}
+  gdSetSeen(new Set(songsOut.map(x=>x.id)));if(dn||rm){saveF();saveUser();songs()}else saveF();
+  if(!gdOn){gdOn=true;localStorage.setItem('kb-gd','1')}gdLab();if(interactive||dn||rm||up||rd)status('구글 드라이브와 맞췄어요'+(dn?' · 받아온 노래 '+dn+'곡':'')+(up?' · 올린 파일 '+up+'개':'')+(rm?' · 다른 기기에서 지운 노래 '+rm+'곡 정리':'')+(rd?' · 여기서 지운 노래 '+rd+'곡을 드라이브에서도 지움':'')+'.')}
+ catch(e){gdLab();if(interactive)status('구글 드라이브 동기화 실패: '+e.message,true)}finally{gdBusy=false;if(gdAgain){gdAgain=false;setTimeout(()=>gdSync(false),2000)}}}
+// 화면을 처음 누를 때 한 번 맞추고(구글 로그인 창은 사용자가 누른 뒤에만 뜰 수 있어서), 노래가 바뀌면 30초 뒤에 다시 맞춤
+let gdTouched=false;document.addEventListener('pointerdown',()=>{if(gdTouched||!gdOn||!GD_CID)return;gdTouched=true;gdSync(false)},{capture:true});
+let gdT=null;function gdSoon(){if(!gdOn||!GD_CID||!gdTouched)return;clearTimeout(gdT);gdT=setTimeout(()=>gdSync(false),30000)}
+$('#gdBtn').onclick=()=>{if(!GD_CID){status('구글 드라이브 연결은 구글 쪽 등록을 마치면 켜져요.',true);return}if(gdOn){if(!confirm('구글 드라이브 동기화를 끌까요? (드라이브에 올라간 노래는 그대로 남아요)')){gdSync(true);return}gdOn=false;localStorage.setItem('kb-gd','0');gdLab();return}gdSync(true)};gdLab();
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
 function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let len=2;len<=n;len<<=1){const a=(inv?2:-2)*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j,l=k+len/2,tr=re[l]*cr-im[l]*ci,ti=re[l]*ci+im[l]*cr;re[l]=re[k]-tr;im[l]=im[k]-ti;re[k]+=tr;im[k]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
