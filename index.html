@@ -21,6 +21,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#eef2f6,#0a0f16);--ink:light-dark(#14202e,#e8eef5);--mut:light-dark(#566476,#9aa8ba);--card:light-dark(#ffffff,#111a26);--line:light-dark(#d5dde7,#233246);--stage:#0e1a2b;--mag:#2f7dff;--mint:#3ee0a0;--gold:#ffd23e;--red:#8b98aa}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(18px,3vw,40px) max(4vw,14px)}
 .wrap{max-width:1240px;margin:0 auto}
@@ -41,6 +42,13 @@ header p{margin:6px 0 0;color:var(--mut);max-width:68ch}
 <h1 class="disp">노래방 음정 채점기</h1>
 <p>노래를 고르고 시작을 누른 뒤 마이크에 대고 부르세요. 흐르는 막대가 목표 음정, 선이 내 목소리예요. 민트색이면 음정이 맞은 거예요.</p>
 </div></header>
+<style>
+.tabs{display:flex;gap:6px;max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+.tabs button{flex:1;font-weight:700;font-size:17px;border-radius:14px}
+.tabs button[aria-selected=true]{background:var(--mag);border-color:var(--mag);color:#fff}
+</style>
+<nav class="tabs" role="tablist"><button role="tab" id="tbSing" aria-selected="true">노래방</button><button role="tab" id="tbDrum" aria-selected="false">드럼</button></nav>
+<div id="tabSing">
 
 <style>
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px}
@@ -199,10 +207,59 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 42</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 43</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
+</div>
+<style>
+#tabDrum .dwrap{max-width:900px;margin:0 auto;display:grid;gap:12px}
+.dscreen{position:relative;background:radial-gradient(120% 90% at 70% 0%,#16365c 0%,var(--stage) 55%,#070d16 100%);border-radius:20px;overflow:hidden;color:#fff}
+.dscreen .fig{height:clamp(300px,46vh,460px)}
+.dhud{position:absolute;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;font-size:14px;color:#b9c6d6}
+.dhud b{display:block;font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:26px;color:#fff}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pad{min-height:92px;border-radius:18px;font-weight:700;font-size:17px;color:#fff;border:0;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .04s}
+.pad small{display:block;font-weight:500;font-size:12px;opacity:.8}
+.pad.on{transform:scale(.95);filter:brightness(1.35)}
+.pads2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pads2 .pad{min-height:56px}
+.dmode{display:flex;gap:6px}.dmode button{flex:1}.dmode button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#dRes p{margin:4px 0}
+</style>
+<section class="band" id="tabDrum" hidden style="padding-top:12px"><div class="dwrap">
+  <div class="dmode"><button id="dmPrac" aria-pressed="true">연습</button><button id="dmGame" aria-pressed="false">게임</button></div>
+  <div class="dscreen"><div class="fig"><canvas id="dcv"></canvas></div>
+    <div class="dhud"><div><span id="dhL">패턴</span><b id="dhT">8비트</b></div><div style="text-align:right"><span id="dhR">정확도</span><b id="dhS">—</b></div></div></div>
+  <div class="pads">
+    <button class="pad" data-l="0" style="background:#2f7dff">하이햇<small>D</small></button>
+    <button class="pad" data-l="1" style="background:#d9a400;color:#1d1a00">스네어<small>F</small></button>
+    <button class="pad" data-l="2" style="background:#1fa774">탐<small>J</small></button>
+    <button class="pad" data-l="3" style="background:#56657a">킥<small>K</small></button>
+  </div>
+  <div class="pads2"><button class="pad" data-x="open" style="background:#1d4f8f">오픈 하이햇<small>S</small></button><button class="pad" data-x="crash" style="background:#3c4a5e">크래시<small>스페이스</small></button></div>
+  <div class="panel">
+    <div class="row" id="dPracRow">
+      <div class="lab">따라 칠 패턴 — 떨어지는 노트가 노란 선에 닿을 때 패드를 치세요</div>
+      <select class="inp" id="dPat"><option value="free">자유 연주 (패턴 없음)</option><option value="b8" selected>8비트</option><option value="b16">16비트</option><option value="disco">디스코</option><option value="rock">록 (필인 포함)</option></select>
+      <div class="step"><button id="dBd" aria-label="느리게">−</button><span id="dBv">BPM 90</span><button id="dBu" aria-label="빠르게">+</button></div>
+      <button class="tog" id="dMet" aria-pressed="true">메트로놈</button>
+      <button class="tog" id="dGuide" aria-pressed="false">가이드 소리</button>
+    </div>
+    <div class="row" id="dGameRow" hidden>
+      <div class="lab">난이도 — 노트를 놓치지 말고 콤보를 이어 가세요</div>
+      <button class="chip" data-lv="0" aria-pressed="true">쉬움<small>80 BPM · 8마디</small></button>
+      <button class="chip" data-lv="1" aria-pressed="false">보통<small>100 BPM · 12마디</small></button>
+      <button class="chip" data-lv="2" aria-pressed="false">어려움<small>120 BPM · 16마디</small></button>
+    </div>
+    <div class="row"><button id="dGo" style="background:var(--mag);border-color:var(--mag);color:#fff;font-weight:700;min-height:56px;flex:1">▶ 시작</button></div>
+    <div id="dStat" style="color:var(--mut);font-size:15px">패드를 눌러 소리를 들어 보세요. 휴대폰은 화면을, PC는 D·F·J·K 키를 쓰면 돼요.</div>
+    <details><summary>타이밍 보정</summary><div class="row"><div class="lab">항상 늦게(또는 일찍) 판정되면 조절하세요. 연습이 끝나면 추천 값을 알려드려요.</div>
+      <div class="step"><button id="dLd">−</button><span id="dLv">보정 0ms</span><button id="dLu">+</button></div></div></details>
+  </div>
+  <div class="ov" id="dOv" role="dialog" aria-modal="true" aria-label="드럼 결과"><div class="res"><p style="color:#b9c6d6" id="dRt"></p><div class="n" id="dRn">S</div><div id="dRes"></div><button id="dAgain">다시 하기</button><button class="alt" id="dClose">닫기</button></div></div>
+</div></section>
+
 
 <style>
 .ov{position:fixed;inset:0;background:#03070d99;display:none;place-items:center;padding:16px;z-index:9}
@@ -881,7 +938,63 @@ $('#reAll').onclick=async()=>{const ks=[...new Set(USER.filter(u=>u.audio).map(u
  try{for(let i=0;i<ks.length;i++){const sg=USER.find(u=>(u.srcId||u.id)===ks[i]);status('다시 만드는 중… '+(i+1)+'/'+ks.length+' 「'+sg.title+'」');if(await reanalyze(sg))n++;await new Promise(r=>setTimeout(r))}}finally{lock(false)}status(n+'개 파일의 노래 음정 막대를 새 방식으로 다시 만들었어요.')};
 $('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
-if(HID.includes(song.id))song=ALL()[0]||song;songs();prep();if(USER.length)keep();
+if(HID.includes(song.id))song=ALL()[0]||song;{const tb=on=>{const d=on==='drum';$('#tabSing').hidden=d;$('#tabDrum').hidden=!d;$('#tbSing').setAttribute('aria-selected',!d);$('#tbDrum').setAttribute('aria-selected',d);if(d&&playing)stop(false);if(!d)dStop(false);dResize()};
+ $('#tbSing').onclick=()=>tb('sing');$('#tbDrum').onclick=()=>{tb('drum');ensure()}}
+const DL=['하이햇','스네어','탐','킥'],DCOL=['#2f7dff','#ffd23e','#3ee0a0','#8b98aa'];let dMode='prac',dLv=0,dBpm=90,dLat=load('kb-dlat',0),dRun=null,nbuf=null;
+const dcv=$('#dcv'),dg=dcv.getContext('2d');function dResize(){const r=window.devicePixelRatio||1;dcv.width=dcv.clientWidth*r;dcv.height=dcv.clientHeight*r}new ResizeObserver(dResize).observe(dcv);
+function noise(){if(nbuf)return nbuf;nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return nbuf}
+function drum(k,at){at=at||ac.currentTime;const o=ac.destination,env=(g,a,dc)=>{g.gain.setValueAtTime(a,at);g.gain.exponentialRampToValueAtTime(.001,at+dc)};
+ const nz=(hp,a,dc,f2)=>{const s2=ac.createBufferSource();s2.buffer=noise();const f=ac.createBiquadFilter();f.type=f2||'highpass';f.frequency.value=hp;const g=ac.createGain();env(g,a,dc);s2.connect(f).connect(g).connect(o);s2.start(at);s2.stop(at+dc+.05)};
+ const tn=(f1,f2,a,dc)=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.setValueAtTime(f1,at);os.frequency.exponentialRampToValueAtTime(f2,at+dc*.8);env(g,a,dc);os.connect(g).connect(o);os.start(at);os.stop(at+dc+.05)};
+ if(k===3)tn(150,45,1,.35);else if(k===1){nz(1200,.6,.18);tn(200,140,.35,.12)}else if(k===0)nz(7500,.35,.05);else if(k===2)tn(240,110,.8,.3);else if(k==='open')nz(6500,.3,.35);else if(k==='crash')nz(4500,.45,1.3)}
+const PAT={b8:[[0,2,4,6,8,10,12,14],[4,12],[],[0,8]],b16:[[...Array(16).keys()],[4,12],[],[0,6,8]],disco:[[2,6,10,14],[4,12],[],[0,4,8,12]],rock:[[0,2,4,6,8,10,12,14],[4,12],[],[0,3,8,10]]};
+function bars(name,n,fillEvery){const ev=[];for(let b=0;b<n;b++){const p=PAT[name];const fill=fillEvery&&(b%fillEvery===fillEvery-1);
+  p.forEach((st,l)=>st.forEach(x=>{if(fill&&x>=12&&l!==3)return;ev.push({l,s:b*16+x})}));if(fill){[12,13,14,15].forEach((x,i)=>ev.push({l:i<2?1:2,s:b*16+x}))}}return ev}
+function level(lv){if(lv===0)return{bpm:80,ev:bars('b8',8,0),name:'쉬움'};if(lv===1){const e=[...bars('b8',4,4),...bars('rock',8,4).map(o=>({l:o.l,s:o.s+64}))];return{bpm:100,ev:e,name:'보통'}}
+ const e=[...bars('b16',4,4),...bars('rock',4,2).map(o=>({l:o.l,s:o.s+64})),...bars('b16',8,2).map(o=>({l:o.l,s:o.s+128}))];return{bpm:120,ev:e,name:'어려움'}}
+function dStart(){try{document.querySelector('.dscreen').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}ensure().then(()=>{const st=ac.currentTime+.3;let bpm=dBpm,ev=[],loopN=0,name;
+ if(dMode==='game'){const L=level(dLv);bpm=L.bpm;ev=L.ev;name=L.name}else{name=$('#dPat').selectedOptions[0].textContent;if($('#dPat').value!=='free'){ev=bars($('#dPat').value,4,$('#dPat').value==='rock'?4:0);loopN=64}}
+ const sp=60/bpm/4,lead=16*sp,notes=ev.map(o=>({l:o.l,t:st+lead+o.s*sp,hit:0})).sort((a,b)=>a.t-b.t);
+ for(let i=0;i<4;i++)drum(i===0?'open':0,st+i*4*sp);
+ dRun={st,sp,lead,notes,loopN,bpm,name,score:0,combo:0,max:0,P:0,G:0,M:0,offs:[],last:null,schedTo:st+lead,end:dMode==='game'?notes[notes.length-1].t+1.2:Infinity,fx:[]};
+ $('#dGo').textContent='■ 그만';$('#dhL').textContent=dMode==='game'?'점수':'패턴';$('#dhT').textContent=dMode==='game'?'0':name;$('#dhR').textContent=dMode==='game'?'콤보':'정확도';$('#dhS').textContent='—';
+ status2(dMode==='game'?name+' — 4박 뒤에 노트가 내려와요':'4박 뒤에 시작해요. 그만두려면 ■ 그만을 누르세요.');requestAnimationFrame(dLoop)})}
+function status2(t){$('#dStat').textContent=t}
+function dStop(show){if(!dRun)return;const r=dRun;dRun=null;$('#dGo').textContent='▶ 시작';if(!show)return;const tot=r.P+r.G+r.M,acc=tot?(r.P+r.G*.6)/tot:0;
+ const avg=r.offs.length?r.offs.reduce((a,b)=>a+b,0)/r.offs.length*1000:0,gr=acc>=.95?'S':acc>=.85?'A':acc>=.7?'B':acc>=.5?'C':'D';
+ let h='<p>Perfect <b style="display:inline">'+r.P+'</b> · Good <b style="display:inline">'+r.G+'</b> · Miss <b style="display:inline">'+r.M+'</b></p><p>정확도 '+Math.round(acc*100)+'% · 최대 콤보 '+r.max+'</p>';
+ if(dMode==='game'){const k='kb-dbest-'+dLv,b=Math.max(load(k,0),r.score);save(k,b);h='<p style="font-size:22px;font-weight:700">'+r.score+'점</p><p>최고 점수 '+b+'점</p>'+h}
+ if(r.offs.length>=8)h+='<p>평균 '+Math.abs(Math.round(avg))+'ms '+(avg>0?'늦게':'일찍')+' 쳤어요.'+(Math.abs(avg)>25?' 항상 그렇다면 「타이밍 보정」을 '+Math.round(dLat-avg)+'ms로 해 보세요.':' 타이밍이 정확해요!')+'</p>';
+ $('#dRt').textContent=(dMode==='game'?'드럼 게임 · ':'드럼 연습 · ')+r.name;$('#dRn').textContent=gr;$('#dRes').innerHTML=h;$('#dOv').classList.add('on')}
+function hit(l){const now=ac.currentTime-dLat/1000;drum(l);const pe=document.querySelector('.pad[data-l="'+l+'"]');if(pe){pe.classList.add('on');setTimeout(()=>pe.classList.remove('on'),90)}
+ if(!dRun||!dRun.notes.length)return;let best=null,bd=1;for(const n of dRun.notes){if(n.l!==l||n.hit)continue;const d=now-n.t;if(Math.abs(d)<bd){bd=Math.abs(d);best=n}if(n.t>now+.2)break}
+ if(!best||bd>.15)return;const d=now-best.t;best.hit=1;dRun.offs.push(d);const pf=Math.abs(d)<=.05;if(pf){dRun.P++;dRun.score+=300+dRun.combo*5}else{dRun.G++;dRun.score+=100+dRun.combo*2}dRun.combo++;dRun.max=Math.max(dRun.max,dRun.combo);
+ dRun.fx.push({l,txt:pf?'Perfect':(d<0?'Good (빠름)':'Good (늦음)'),t:ac.currentTime})}
+function dLoop(){if(!dRun)return;requestAnimationFrame(dLoop);const r=dRun,now=ac.currentTime,W=dcv.clientWidth,H=dcv.clientHeight,px=window.devicePixelRatio||1;dg.setTransform(px,0,0,px,0,0);dg.clearRect(0,0,W,H);
+ if(r.loopN&&r.notes.length&&now>r.notes[r.notes.length-1].t-2){const base=r.notes[r.notes.length-1].t,ev=bars($('#dPat').value,4,$('#dPat').value==='rock'?4:0),t0=Math.ceil((base-r.st-r.lead)/(64*r.sp)+1e-6)*64*r.sp+r.st+r.lead;ev.forEach(o=>r.notes.push({l:o.l,t:t0+o.s*r.sp,hit:0}));r.notes.sort((a,b)=>a.t-b.t)}
+ while(r.schedTo<now+.3){const s2=Math.round((r.schedTo-r.st)/r.sp);if(dMode==='prac'&&$('#dMet').getAttribute('aria-pressed')==='true'&&s2%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=s2%16===0?1600:1000;g.gain.setValueAtTime(.08,r.schedTo);g.gain.exponentialRampToValueAtTime(.001,r.schedTo+.05);o.connect(g).connect(ac.destination);o.start(r.schedTo);o.stop(r.schedTo+.06)}
+  if(dMode==='prac'&&$('#dGuide').getAttribute('aria-pressed')==='true')r.notes.filter(n=>Math.abs(n.t-r.schedTo)<r.sp/2).forEach(n=>drum(n.l,n.t));r.schedTo+=r.sp}
+ for(const n of r.notes)if(!n.hit&&now-dLat/1000-n.t>.15){n.hit=2;r.M++;r.combo=0;r.fx.push({l:n.l,txt:'Miss',t:now})}
+ if(r.notes.length>400)r.notes=r.notes.filter(n=>n.t>now-2);
+ const lw=W/4,hy=H-46,pps=H*.55/(r.sp*16*.75);for(let l=0;l<4;l++){dg.fillStyle=l%2?'#ffffff08':'#ffffff03';dg.fillRect(l*lw,0,lw,H);dg.fillStyle='#ffffff55';dg.font='13px "Noto Sans KR"';dg.textAlign='center';dg.fillText(DL[l],l*lw+lw/2,H-14)}
+ dg.fillStyle='#ffd23e';dg.fillRect(0,hy-2,W,4);
+ for(const n of r.notes){if(n.hit)continue;const y=hy-(n.t-now)*pps;if(y<-20||y>H+20)continue;dg.fillStyle=DCOL[n.l];dg.beginPath();if(dg.roundRect)dg.roundRect(n.l*lw+8,y-9,lw-16,18,9);else dg.rect(n.l*lw+8,y-9,lw-16,18);dg.fill()}
+ if(now<r.st+r.lead){dg.fillStyle='#ffd23e';dg.font='80px "Do Hyeon"';dg.textAlign='center';dg.fillText(Math.ceil((r.st+r.lead-now)/(r.sp*4)),W/2,H/2)}
+ r.fx=r.fx.filter(f=>now-f.t<.6);for(const f of r.fx){const a=1-(now-f.t)/.6;dg.globalAlpha=a;dg.fillStyle=f.txt==='Miss'?'#8b98aa':f.txt==='Perfect'?'#ffd23e':'#3ee0a0';dg.font='bold 16px "Noto Sans KR"';dg.textAlign='center';dg.fillText(f.txt,f.l*lw+lw/2,hy-24-(1-a)*20);dg.globalAlpha=1}
+ const tot=r.P+r.G+r.M;if(dMode==='game'){$('#dhT').textContent=r.score;$('#dhS').textContent=r.combo}else $('#dhS').textContent=tot?Math.round((r.P+r.G*.6)/tot*100)+'%':'—';
+ if(now>r.end)dStop(true)}
+document.querySelectorAll('.pad').forEach(p=>p.addEventListener('pointerdown',e=>{e.preventDefault();ensure();if(p.dataset.l!=null)hit(+p.dataset.l);else{drum(p.dataset.x);p.classList.add('on');setTimeout(()=>p.classList.remove('on'),90)}}));
+document.addEventListener('keydown',e=>{if($('#tabDrum').hidden||e.repeat||e.target.matches('input,textarea,select'))return;const m={KeyD:0,KeyF:1,KeyJ:2,KeyK:3}[e.code];if(m!=null){e.preventDefault();ensure();hit(m)}else if(e.code==='KeyS'){ensure();drum('open')}else if(e.code==='Space'){e.preventDefault();ensure();drum('crash')}});
+$('#dGo').onclick=()=>{if(dRun)dStop(dMode==='prac'&&(dRun.P+dRun.G+dRun.M)>=8);else dStart()};
+const dm=m=>{if(dRun)dStop(false);dMode=m;$('#dmPrac').setAttribute('aria-pressed',m==='prac');$('#dmGame').setAttribute('aria-pressed',m==='game');$('#dPracRow').hidden=m!=='prac';$('#dGameRow').hidden=m!=='game';$('#dhL').textContent=m==='game'?'점수':'패턴';$('#dhT').textContent=m==='game'?['쉬움','보통','어려움'][dLv]:$('#dPat').selectedOptions[0].textContent;$('#dhS').textContent='—';status2(m==='game'?'난이도를 고르고 ▶ 시작을 누르세요. 최고 점수: '+load('kb-dbest-'+dLv,0)+'점':'패턴을 고르고 ▶ 시작을 누르세요.')};
+$('#dmPrac').onclick=()=>dm('prac');$('#dmGame').onclick=()=>dm('game');
+$('#dGameRow').onclick=e=>{const b=e.target.closest('.chip');if(!b||dRun)return;dLv=+b.dataset.lv;document.querySelectorAll('#dGameRow .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));$('#dhT').textContent=['쉬움','보통','어려움'][dLv];status2('최고 점수: '+load('kb-dbest-'+dLv,0)+'점')};
+$('#dPat').onchange=()=>{$('#dhT').textContent=$('#dPat').selectedOptions[0].textContent;if(dRun){dStop(false);dStart()}};
+const sb=d=>{dBpm=Math.max(50,Math.min(180,dBpm+d));$('#dBv').textContent='BPM '+dBpm;if(dRun&&dMode==='prac'){dStop(false);dStart()}};$('#dBd').onclick=()=>sb(-5);$('#dBu').onclick=()=>sb(5);
+['#dMet','#dGuide'].forEach(id=>{$(id).onclick=e=>{const b=e.currentTarget;b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')}});
+const sl=d=>{dLat=Math.max(-200,Math.min(200,dLat+d));save('kb-dlat',dLat);$('#dLv').textContent='보정 '+(dLat>0?'+':'')+dLat+'ms'};$('#dLd').onclick=()=>sl(-10);$('#dLu').onclick=()=>sl(10);sl(0);
+$('#dAgain').onclick=()=>{$('#dOv').classList.remove('on');dStart()};$('#dClose').onclick=()=>$('#dOv').classList.remove('on');
+songs();prep();if(USER.length)keep();
 try{if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http')){let hadCtl=!!navigator.serviceWorker.controller,re=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!re&&!playing){re=true;location.reload()}hadCtl=true})}
  if('serviceWorker' in navigator&&isSecureContext&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>{const h=$('header p');if(h)h.textContent+=' 한 번 열어 두면 인터넷 없이도 열려요.'}).catch(()=>{})}catch(e){}
 }
