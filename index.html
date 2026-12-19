@@ -30,6 +30,7 @@ button,label.btn{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;
 button:focus-visible,label.btn:focus-within{outline:3px solid var(--mag);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#aiBar{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:10px;background:rgba(59,130,246,.12)}#aiBar i{display:block;height:4px;margin-top:6px;border-radius:2px;background:linear-gradient(90deg,#3b82f6 var(--p,0%),rgba(127,127,127,.25) var(--p,0%))}
 </style>
 </head>
 <body>
@@ -142,6 +143,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   </div>
   <div class="row"><button id="multiBtn">여러 곡·반주·가사 한 번에 넣기</button></div>
   <button id="vSkip" hidden>영상 분석 건너뛰기</button>
+  <div id="aiBar" hidden></div>
   <div id="status" role="status">파일을 고르거나 아래 노래를 누르면 바로 시작해요. 이어폰을 끼면 더 정확해요.</div>
   <div class="row folds" id="folds"></div>
   <div class="row" id="songs"><div class="lab">누르면 바로 시작 · 꾹 누르면 메뉴 (이름 바꾸기 · 폴더에 담기 · 삭제)</div></div>
@@ -197,6 +199,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   </div>
   <div class="row">
     <div class="lab">휴대폰을 바꿀 때 — 가벼운 백업은 멜로디·가사만 저장해요. 새 휴대폰에서 원곡이 필요하다고 나오면 같은 노래 파일만 골라 주면 돼요. 백업 파일을 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두고, 새 휴대폰에서 불러오면 노래·가사·원곡이 그대로 옮겨져요</div>
+    <button id="aiTog">AI 목소리 분리 자동: 켜짐</button>
     <button id="reAll">내 노래 전부 음정 막대 다시 만들기</button>
     <button id="bkLite">가벼운 백업 (원곡 빼고, 몇 KB)</button>
     <button id="bkBtn">전체 백업 (원곡 포함)</button>
@@ -207,7 +210,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 45</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 46</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -838,6 +841,49 @@ function align(a,b){const en=x=>{const c0=x.getChannelData(0),c1=x.numberOfChann
   for(let i=0;i<n;i++){let s2=0;for(let j=i*hp;j<i*hp+hp;j+=4){const v=c0[j]+c1[j];s2+=v*v}e[i]=Math.log(1e-7+s2)}for(let i=1;i<n;i++)o[i]=Math.max(0,e[i]-e[i-1]);let m=0;for(let i=0;i<n;i++)m+=o[i];m/=n;for(let i=0;i<n;i++)o[i]-=m;return o};
  const A=en(a),B=en(b),M=3000,cs=[];let best=-1e9,bl=0;for(let L=-M;L<=M;L++){let s2=0;const i0=Math.max(0,-L),i1=Math.min(A.length,B.length-L);for(let i=i0;i<i1;i+=2)s2+=A[i]*B[i+L];cs.push(s2);if(s2>best){best=s2;bl=L}}
  const sd=[...cs].sort((x,y)=>x-y),med=sd[sd.length>>1],mad=sd.map(x=>Math.abs(x-med)).sort((x,y)=>x-y)[sd.length>>1]||1;const ok=(best-med)/mad>8;return{d:ok?bl/100:0,ok}}
+// ---- AI 목소리/반주 분리 (MDX-Net) ----
+const AI_URL=new URL('models/mdx_inst.onnx',location.href).href,ORT_BASE='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';let aiW=null,aiCur=null,aiPend=[],aiOn=localStorage.getItem('kb-ai')!=='0';
+function aiFail(){try{return JSON.parse(localStorage.getItem('kb-ai-fail')||'[]')}catch(e){return[]}}
+function aiSetFail(a){try{localStorage.setItem('kb-ai-fail',JSON.stringify(a))}catch(e){}}
+function aiBar(t,p){const b=$('#aiBar');if(!t){b.hidden=true;return}b.hidden=false;b.textContent=t;if(p!=null){const i=document.createElement('i');i.style.setProperty('--p',Math.round(p*100)+'%');b.appendChild(i)}}
+function aiTogLab(){$('#aiTog').textContent='AI 목소리 분리 자동: '+(aiOn?'켜짐':'꺼짐')}
+async function to441(ab){const SR=44100,oc=new OfflineAudioContext(2,Math.ceil(ab.duration*SR),SR),b=oc.createBufferSource();b.buffer=ab;b.connect(oc.destination);b.start();const r=await oc.startRendering();return[r.getChannelData(0).slice(),r.getChannelData(1).slice()]}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i<<24;for(let k=0;k<8;k++)c=c&0x80000000?(c<<1)^0x04c11db7:c<<1;t[i]=c>>>0}return t})();
+function crc32ogg(u8){let c=0;for(let i=0;i<u8.length;i++)c=((c<<8)^CRCT[((c>>>24)^u8[i])&255])>>>0;return c>>>0}
+function oggPage(pk,gran,seq,flag){const segs=[];for(const p of pk){let n=p.length;while(n>=255){segs.push(255);n-=255}segs.push(n)}const len=27+segs.length+pk.reduce((a,p)=>a+p.length,0),u=new Uint8Array(len),v=new DataView(u.buffer);
+ u.set([79,103,103,83,0,flag]);v.setUint32(6,gran%4294967296,true);v.setUint32(10,Math.floor(gran/4294967296),true);v.setUint32(14,0x6b617261,true);v.setUint32(18,seq,true);u[26]=segs.length;u.set(segs,27);let o=27+segs.length;for(const p of pk){u.set(p,o);o+=p.length}v.setUint32(22,crc32ogg(u),true);return u}
+async function encOpus(L,R,sr){if(typeof AudioEncoder==='undefined')return null;const SR=48000,cfg={codec:'opus',sampleRate:SR,numberOfChannels:2,bitrate:160000};try{if(!(await AudioEncoder.isConfigSupported(cfg)).supported)return null}catch(e){return null}
+ const oc=new OfflineAudioContext(2,Math.ceil(L.length/sr*SR),SR),bf=oc.createBuffer(2,L.length,sr);bf.copyToChannel(L,0);bf.copyToChannel(R,1);const b=oc.createBufferSource();b.buffer=bf;b.connect(oc.destination);b.start();const r=await oc.startRendering();
+ const pk=[];let err=null;const enc=new AudioEncoder({output:c=>{const u=new Uint8Array(c.byteLength);c.copyTo(u);pk.push({u,d:c.duration||20000})},error:e=>err=e});enc.configure(cfg);
+ const a=r.getChannelData(0),c2=r.getChannelData(1);for(let i=0;i<a.length;i+=SR){const m=Math.min(SR,a.length-i),buf=new Float32Array(2*m);buf.set(a.subarray(i,i+m),0);buf.set(c2.subarray(i,i+m),m);enc.encode(new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(i/SR*1e6),data:buf}))}
+ await enc.flush();enc.close();if(err||!pk.length)return null;
+ const head=new Uint8Array(19),hv=new DataView(head.buffer);head.set([79,112,117,115,72,101,97,100,1,2]);hv.setUint16(10,312,true);hv.setUint32(12,SR,true);
+ const te=new TextEncoder(),tags=new Uint8Array([...te.encode('OpusTags'),7,0,0,0,...te.encode('karaoke'),0,0,0,0]);
+ const pages=[oggPage([head],0,0,2),oggPage([tags],0,1,0)];let gran=0,seq=2,cur=[],sz=0;
+ for(let i=0;i<pk.length;i++){cur.push(pk[i].u);sz+=pk[i].u.length;gran+=Math.round(pk[i].d*SR/1e6);const last=i===pk.length-1;if(cur.length>=50||sz>40000||last){pages.push(oggPage(cur,last?a.length+312:gran,seq++,last?4:0));cur=[];sz=0}}
+ const bl=new Blob(pages,{type:'audio/ogg'});try{const t=await ac.decodeAudioData(await bl.arrayBuffer());if(Math.abs(t.duration-L.length/sr)>1)return null}catch(e){return null}return bl}
+function encWav(L,R,sr){const n=L.length,b=new ArrayBuffer(44+n*4),v=new DataView(b),w=(o,s2)=>{for(let i=0;i<s2.length;i++)v.setUint8(o+i,s2.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
+ for(let i=0,o=44;i<n;i++,o+=4){v.setInt16(o,Math.max(-1,Math.min(1,L[i]))*32767,true);v.setInt16(o+2,Math.max(-1,Math.min(1,R[i]))*32767,true)}return new Blob([b],{type:'audio/wav'})}
+function aiNextSong(){const f=aiFail(),seen=new Set();for(const u of USER){const k=u.srcId||u.id;if(seen.has(k))continue;seen.add(k);if(u.audio&&!u.mr&&!f.includes(k))return u}return null}
+async function aiRun(sg){if(aiW||aiCur||!sg)return;const k=sg.srcId||sg.id,nm=sg.title.replace(/ \(\d+\)$/,'');aiCur={k,nm};aiBar('AI 분리 준비 중: '+nm,0);let ab=null,L,R;
+ try{ab=await getBuf(sg);if(!ab)throw 0;[L,R]=await to441(ab)}catch(e){aiCur=null;aiBar();const f=aiFail();f.push(k);aiSetFail(f);return}
+ const w=aiW=new Worker('sep.js');
+ w.onmessage=async e=>{const d=e.data;
+  if(d.type==='dl')aiBar('AI 분리 모델 받는 중 (처음 한 번만, 약 67MB) '+Math.round(d.p*100)+'%',d.p);
+  else if(d.type==='ep')aiBar('AI 분리 중: '+nm+' (시작)',0);
+  else if(d.type==='p'){const left=d.p>0?d.el/d.p*(1-d.p):0;aiBar('AI 분리 중: '+nm+' '+Math.round(d.p*100)+'%'+(d.p>.04&&d.p<1?' · 약 '+Math.max(1,Math.round(left/60))+'분 남음':'')+(playing?' (부르는 동안은 쉬어요)':''),d.p)}
+  else if(d.type==='done'){w.terminate();aiW=null;aiBar('AI 분리 결과 저장 중: '+nm,1);try{await aiSave(k,d.L,d.R,ab)}catch(er){aiBar('AI 분리 결과를 저장하지 못했어요: '+(er&&er.message||er))}aiCur=null;setTimeout(aiTick,3000)}
+  else if(d.type==='err'){w.terminate();aiW=null;aiCur=null;const f=aiFail();f.push(k);aiSetFail(f);aiBar('AI 분리가 이 노래에서 안 됐어요: '+d.msg)}};
+ w.onerror=e=>{try{w.terminate()}catch(_){}aiW=null;aiCur=null;aiBar('AI 분리를 시작하지 못했어요: '+(e.message||'알 수 없는 오류'))};
+ w.postMessage({L,R,url:AI_URL,base:ORT_BASE},[L.buffer,R.buffer])}
+async function aiSave(k,L,R,ab){const bl=(await encOpus(L,R,44100))||encWav(L,R,44100);if(await idb('put','mr-'+k,bl)===null)throw new Error('저장 공간이 막혀 있어요');
+ const mb=ac.createBuffer(2,L.length,44100);mb.copyToChannel(L,0);mb.copyToChannel(R,1);mrCache[k]=mb;idb('del','drum-'+k);
+ const sib=USER.filter(u=>(u.srcId||u.id)===k);sib.forEach(u=>{u.mr={d:0,ai:1}});saveUser();
+ aiPend.push(()=>vocalMelody(k,ab,mb,0));await aiFlush();aiBar('「'+(sib[0]?sib[0].title.replace(/ \(\d+\)$/,''):'')+'」 AI 분리 완료! 이제 목소리를 뺀 반주로 부르고, 음정 막대도 목소리만으로 다시 만들었어요.');setTimeout(()=>{if(!aiW&&!aiCur)aiBar()},10000)}
+let aiFl=false;async function aiFlush(){if(aiFl||playing||!aiPend.length)return;aiFl=true;const st=$('#status').textContent,er=$('#status').classList.contains('err');try{while(aiPend.length&&!playing){const f=aiPend.shift();try{await f()}catch(e){}}if(!playing)prep()}finally{aiFl=false}status(st,er)}
+function aiTick(){if(aiW){aiW.postMessage({type:playing?'pause':'resume'});return}if(aiCur)return;aiFlush();if(!aiOn||playing||!ac)return;const sg=aiNextSong();if(sg)aiRun(sg)}
+setInterval(aiTick,2000);
+$('#aiTog').onclick=()=>{aiOn=!aiOn;try{localStorage.setItem('kb-ai',aiOn?'1':'0')}catch(e){}aiTogLab();if(!aiOn&&aiW){aiW.terminate();aiW=null;aiCur=null;aiBar()}else if(aiOn){aiSetFail([]);aiTick()}};aiTogLab();
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
 function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let len=2;len<=n;len<<=1){const a=(inv?2:-2)*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j,l=k+len/2,tr=re[l]*cr-im[l]*ci,ti=re[l]*ci+im[l]*cr;re[l]=re[k]-tr;im[l]=im[k]-ti;re[k]+=tr;im[k]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
