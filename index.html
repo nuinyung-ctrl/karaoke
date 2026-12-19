@@ -169,6 +169,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
    <div id="vRes" style="margin-top:10px;line-height:1.6"></div>
   </div>
   </details>
+  <details class="rec" id="fitBox"><summary>나한테 어울리는 노래 추천</summary>
+  <div id="fitL" style="margin-top:6px"></div>
+  </details>
   <details class="rec"><summary>실력 평가하기 좋은 추천 곡</summary>
   <p style="margin:4px 0 10px;color:var(--mut);font-size:14px">멜론에서 곡을 틀고 화면 녹화해서 「내 노래로 부르기」로 넣은 뒤 불러 보세요. 다 부르면 강점과 보완할 점이 나와요.</p>
   <div id="recL" style="display:grid;gap:12px"></div>
@@ -228,7 +231,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 53</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 54</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -1123,7 +1126,35 @@ function genreSong(){try{let rg=null;try{rg=JSON.parse(localStorage.getItem('kb-
  const H=JSON.parse(localStorage.getItem('kb-genre')||'[]');if(H.length>=2){const avg=r.S.map((_,i)=>Math.round(H.reduce((a,h)=>a+h.S[i],0)/H.length));return genreHTML({S:avg,f:r.f},'어울리는 장르 (최근 '+H.length+'번 부른 것 종합)')}return genreHTML(r,'어울리는 장르 (이번 노래 기준)')}catch(e){return''}}
 function genreHTML(res,title){if(!res)return'';const o=res.S.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]),f=res.f;
  let h='<div><b>'+(title||'어울리는 장르')+'</b>';o.slice(0,3).forEach(([s,i],k)=>{h+='<p style="margin:6px 0 2px"><b>'+(k+1)+'. '+GEN[i].g+'</b> <span style="color:var(--mut)">'+s+'점</span><br><span style="font-size:14px">'+genreWhy(i,f)+'</span><br><span style="font-size:13px;color:var(--mut)">해 볼 만한 곡: '+GEN[i].ex.join(', ')+'</span></p>'});
- h+='<p style="font-size:13px;color:var(--mut);margin-top:6px">음 안정감·비브라토·음 움직임·숨소리·소리 밝기·음역으로 계산한 참고용이에요. 마이크와 방 울림에 따라 달라지고, 노래 실력이 아니라 「어떤 스타일에 가까운지」예요. 다른 장르의 노래로도 몇 번 불러 보면 더 정확해져요.'+(o[0][0]-o[1][0]<5?' 1·2위 차이가 작아서 둘 다 어울려요.':'')+'</p></div>';return h}
+ h+='<p style="font-size:13px;color:var(--mut);margin-top:6px">음 안정감·비브라토·음 움직임·숨소리·소리 밝기·음역으로 계산한 참고용이에요. 마이크와 방 울림에 따라 달라지고, 노래 실력이 아니라 「어떤 스타일에 가까운지」예요. 다른 장르의 노래로도 몇 번 불러 보면 더 정확해져요.'+(o[0][0]-o[1][0]<5?' 1·2위 차이가 작아서 둘 다 어울려요.':'')+'</p><p style="font-size:14px">내 음역에 맞춘 곡 목록은 노래방 탭 「나한테 어울리는 노래 추천」에 있어요.</p></div>';return h}
+// ---- 나한테 어울리는 노래 추천 ----
+const CAT={0:{m:[['거리에서','성시경'],['모든 날, 모든 순간','폴킴'],['걱정말아요 그대','이적'],['보고싶다','김범수']],f:[['You Are My Everything','거미'],['인연','이선희'],['그 여자','백지영'],['I','태연']]},
+ 1:{m:[['Beautiful','크러쉬'],['양화대교','자이언티'],['같은 시간 속의 너','나얼']],f:[['저 별','헤이즈'],['Square (2017)','백예린'],['Fine','태연']]},
+ 2:{m:[['가시','버즈'],['나는 나비','YB'],['한 페이지가 될 수 있게','데이식스']],f:[['스물다섯, 스물하나','자우림'],['낭만고양이','체리필터'],['하늘을 달리다','이적']]},
+ 3:{m:[['이제 나만 믿어요','임영웅'],['샤방샤방','박현빈'],['둥지','남진']],f:[['어머나','장윤정'],['사랑의 배터리','홍진영'],['가인이어라','송가인']]},
+ 4:{m:[['서른 즈음에','김광석'],['봄이 좋냐??','10CM'],['두 사람','성시경']],f:[['밤편지','아이유'],['여행','볼빨간사춘기'],['바람이 분다','이소라']]},
+ 5:{m:[['Dynamite','BTS'],['아주 NICE','세븐틴'],['강남스타일','싸이']],f:[['Blueming','아이유'],['우주를 줄게','볼빨간사춘기'],['TT','TWICE']]},
+ 6:{m:[['Fly','에픽하이'],['출첵','다이나믹 듀오'],['아무노래','지코']],f:[['검은 행복','윤미래'],['눈누난나','제시']]}};
+function fitData(){let rg=null,H=[];try{rg=JSON.parse(localStorage.getItem('kb-vrange')||'null');H=JSON.parse(localStorage.getItem('kb-genre')||'[]')}catch(e){}return{rg,H}}
+function songRange(s){const ms=(s.list||[]).map(n=>n.m0).filter(m=>m>20).sort((a,b)=>a-b);if(ms.length<8)return null;return[Math.round(ms[Math.floor(ms.length*.03)]),Math.round(ms[Math.floor(ms.length*.97)])]}
+function rangeFit(lo,hi,sl,sh){let best=null;for(const o of [0,-12,12])for(let k=-6;k<=6;k++){const a=sl+o+k,b=sh+o+k,over=Math.max(0,b-hi),under=Math.max(0,lo-a),sc=over*2+under*2+Math.abs(k)*.3+(o?.5:0);if(!best||sc<best.sc)best={o,k,over,under,sc}}return best}
+function fitHTML(){const{rg,H}=fitData();let h='';
+ if(!rg&&!H.length)return'<p style="color:var(--mut);font-size:14px">아직 내 목소리 정보가 없어요. 「기초 강의 → 내 음역 재기」와 「내 목소리에 어울리는 장르」를 한 번씩 하거나, 노래를 한 곡 끝까지 불러 주세요. 그러면 여기에 나한테 맞는 노래가 나와요.</p>';
+ // 1) 내가 넣은 노래 중 음역이 맞는 곡
+ if(rg){const seen=new Set(),L=[];for(const s of USER){const k=s.srcId||s.id;if(seen.has(k)||s.tr)continue;seen.add(k);const r=songRange(s);if(!r)continue;const f=rangeFit(rg.lo,rg.hi,r[0],r[1]);L.push({s,r,f,best:load('kb-'+s.id,0)})}
+  L.sort((a,b)=>a.f.sc-b.f.sc||b.best-a.best);
+  if(L.length){h+='<b style="display:block;margin:4px 0 6px">내가 넣은 노래 중 음역이 잘 맞는 순서</b>';h+=L.slice(0,6).map(x=>{const t=x.s.title.replace(/ \(\d+\)$/,''),f=x.f,fits=!f.over&&!f.under;
+   return '<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:6px"><b>'+esc(t)+'</b><p style="margin:2px 0 0;font-size:14px">노래 음역 '+nm(x.r[0])+' ~ '+nm(x.r[1])+' · '+(fits?(f.k||f.o?'노래방 키 '+(f.k>0?'+':'')+f.k+(f.o?' (한 옥타브 '+(f.o<0?'아래':'위')+'로)':'')+'면 딱 맞아요':'원키로 딱 맞아요 ✓'):'가장 잘 맞게 해도 '+(f.over?'높은 음이 '+f.over+'음 ':'')+(f.under?'낮은 음이 '+f.under+'음 ':'')+'벗어나요')+(x.best?' · 최고 '+x.best+'점':'')+'</p></div>'}).join('')}}
+ // 2) 장르 + 목소리 높이로 고른 곡
+ const S=H.length?H[0].S.map((_,i)=>H.reduce((a,x)=>a+x.S[i],0)/H.length):null,order=S?S.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(x=>x[1]):[0,5,4];
+ const c=rg?(rg.lo+rg.hi)/2:null,voice=c==null?'both':c<57?'m':c>61?'f':'both';
+ h+='<b style="display:block;margin:10px 0 6px">'+(S?'어울리는 장르에서 골라 본 곡':'많이 부르는 곡')+(voice==='m'?' (낮은 목소리에 맞는 곡 위주)':voice==='f'?' (높은 목소리에 맞는 곡 위주)':'')+'</b>';
+ for(const i of order){const C=CAT[i],pick=voice==='m'?[...C.m,...C.f.slice(0,1)]:voice==='f'?[...C.f,...C.m.slice(0,1)]:[...C.m.slice(0,2),...C.f.slice(0,2)];
+  h+='<div style="margin-bottom:8px"><span style="font-size:14px;color:var(--mut)">'+GEN[i].g+(S?' · '+Math.round(S[i])+'점':'')+'</span>'+pick.map(([t,a])=>{const other=(voice==='m'&&C.f.some(x=>x[0]===t))||(voice==='f'&&C.m.some(x=>x[0]===t));
+   return '<div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px"><b>'+esc(t)+'</b> · '+esc(a)+(other?'<span style="font-size:13px;color:var(--mut)"> — '+(voice==='m'?'원키는 높아요. 키를 -4~-5 정도 내리거나 한 옥타브 아래로':'원키는 낮아요. 키를 +4~+5 정도 올리거나 한 옥타브 위로')+'</span>':'')+'<div class="row" style="gap:6px;margin-top:6px"><button data-u="https://www.melon.com/search/total/index.htm?q='+encodeURIComponent(t+' '+a)+'">멜론에서 찾기</button><button data-u="https://www.youtube.com/results?search_query='+encodeURIComponent(t+' '+a+' MR')+'">유튜브 MR</button></div></div>'}).join('')+'</div>'}
+ h+='<p style="font-size:13px;color:var(--mut)">「내가 넣은 노래」는 실제 음정 막대로 계산해서 정확한 편이에요. 장르 추천 곡은 장르와 목소리 높이로 고른 거라, 곡마다 음역은 직접 재지 않았어요. 멜론에서 녹화해 넣으면 위 목록에 정확한 음역과 키가 나와요.</p>';return h}
+function fitRender(){const el=$('#fitL');if(el)el.innerHTML=fitHTML()}
+$('#fitBox').addEventListener('toggle',()=>{if($('#fitBox').open)fitRender()});$('#fitL').onclick=e=>{const b=e.target.closest('button[data-u]');if(b)openUrl(b.dataset.u)};
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
 function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let len=2;len<=n;len<<=1){const a=(inv?2:-2)*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j,l=k+len/2,tr=re[l]*cr-im[l]*ci,ti=re[l]*ci+im[l]*cr;re[l]=re[k]-tr;im[l]=im[k]-ti;re[k]+=tr;im[k]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
