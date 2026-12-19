@@ -201,6 +201,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <div class="lab">휴대폰을 바꿀 때 — 가벼운 백업은 멜로디·가사만 저장해요. 새 휴대폰에서 원곡이 필요하다고 나오면 같은 노래 파일만 골라 주면 돼요. 백업 파일을 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두고, 새 휴대폰에서 불러오면 노래·가사·원곡이 그대로 옮겨져요</div>
     <button id="aiTog">AI 목소리 분리 자동: 켜짐</button>
     <button id="reAll">내 노래 전부 음정 막대 다시 만들기</button>
+    <button id="bkNew">새 노래만 백업</button>
     <button id="bkLite">가벼운 백업 (원곡 빼고, 몇 KB)</button>
     <button id="bkBtn">전체 백업 (원곡 포함)</button>
     <label class="btn">백업 불러오기<input type="file" id="bkFile"></label>
@@ -210,7 +211,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 46</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 47</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -390,7 +391,7 @@ let USER=[];try{USER=JSON.parse(localStorage.getItem('kb-user-songs')||'[]')}cat
 let HID=[];try{HID=JSON.parse(localStorage.getItem('kb-hidden')||'[]')}catch(e){}
 const ALL=()=>USER.slice().reverse().concat(SONGS.filter(x=>!HID.includes(x.id)));
 async function keep(){try{if(navigator.storage&&navigator.storage.persist){if(await navigator.storage.persisted())return true;return await navigator.storage.persist()}}catch(e){}return false}
-function saveUser(){keep();try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
+function saveUser(){keep();try{bkNudge()}catch(e){}try{localStorage.setItem('kb-user-songs',JSON.stringify(USER))}catch(e){status('이 브라우저는 저장이 막혀 있어서, 추가한 노래가 새로고침하면 사라져요.',true)}}
 let FOLD=[],curF='all';try{FOLD=JSON.parse(localStorage.getItem('kb-folders')||'[]')}catch(e){}
 function saveF(){try{localStorage.setItem('kb-folders',JSON.stringify(FOLD))}catch(e){}}
 function renderFolds(){const live=new Set(ALL().map(x=>x.id));$('#folds').innerHTML='<button class="ftab" data-f="all" aria-pressed="'+(curF==='all')+'">전체<small>'+ALL().length+'</small></button>'+FOLD.map(f=>'<button class="ftab" data-f="'+esc(f.id)+'" aria-pressed="'+(curF===f.id)+'">'+esc(f.name)+'<small>'+f.songs.filter(i=>live.has(i)).length+'</small></button>').join('')+'<button class="ftab" data-f="+">＋ 새 폴더</button>'}
@@ -673,20 +674,25 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
  const rng=okN.length>=3?'<p style="margin:4px 0 12px;color:#d3dce8">편하게 정확히 낸 음역: <b style="display:inline">'+nm(Math.min(...okN.map(n=>n.m)))+' ~ '+nm(Math.max(...okN.map(n=>n.m)))+'</b></p>':'';
  return '<h3>능력치</h3>'+radar+summ+'<h3>강점</h3>'+(good.length?good.join(''):'<div><b>아직 뚜렷한 강점은 없어요</b><p>정확도나 안정감이 기준을 넘는 부분이 없었어요. 아래 보완할 점부터 연습해 보세요.</p></div>')+rng
   +'<h3>보완할 점</h3>'+(out.length?out.join(''):'<div><b>고칠 점이 없어요</b><p>음정, 박자, 호흡 모두 기준 안에 있어요. 키를 하나 올리거나 더 어려운 곡에 도전해 보세요.</p>'+trB('high')+'</div>')}
-async function backup(lite){if(!USER.length){status('백업할 내 노래가 아직 없어요.',true);return}status('백업 파일 만드는 중…');
- const files=[],parts=[];const seen=new Set();for(const x of USER){if(x.cover){const cb=await idb('get','cover-'+x.id);if(cb){files.push({id:'cover-'+x.id,size:cb.size,type:'image/jpeg'});parts.push(cb)}}const k=x.srcId||x.id;if(x.audio&&!lite&&!seen.has(k)){seen.add(k);const bl=await idb('get',k);if(bl){files.push({id:k,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}if(x.mr){const mb=await idb('get','mr-'+k);if(mb){files.push({id:'mr-'+k,size:mb.size,type:mb.type||'audio/mpeg'});parts.push(mb)}}}}
- const js=new TextEncoder().encode(JSON.stringify({v:1,songs:USER,files,folders:FOLD})),hd=new Uint8Array(8);hd.set([75,82,75,49]);new DataView(hd.buffer).setUint32(4,js.length);
- const d=new Date(),nm='karaoke-backup-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.krk',f=new File([hd,js,...parts],nm,{type:'application/octet-stream'}),mb=(f.size/1048576).toFixed(1);
- try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'노래방 백업'});status((lite?'가벼운 ':'')+'백업 파일('+mb+'MB)을 보냈어요. 새 휴대폰에서 「백업 불러오기」로 열면 돼요.');return}}catch(e){if(e.name==='AbortError'){status('백업을 취소했어요.');return}}
- const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+function bkDone(){try{return new Set(JSON.parse(localStorage.getItem('kb-bk-done')||'[]'))}catch(e){return new Set()}}
+function bkKey(x){const k=x.srcId||x.id;return x.id+(x.mr?'|mr':'')}
+function bkNewList(){const d=bkDone();return USER.filter(x=>!d.has(bkKey(x)))}
+function bkMark(list){const d=bkDone();list.forEach(x=>d.add(bkKey(x)));try{localStorage.setItem('kb-bk-done',JSON.stringify([...d]))}catch(e){}bkNudge()}
+function bkNudge(){const n=bkNewList().length,b=$('#bkNew');if(b)b.textContent=n?'새 노래만 백업 ('+n+'곡)':'새 노래만 백업 (새 노래 없음)'}
+async function backup(lite,only){const SRC=only||USER;if(!SRC.length){status(only?'지난 백업 뒤로 새로 넣은 노래가 없어요.':'백업할 내 노래가 아직 없어요.',!only);return}status('백업 파일 만드는 중…');
+ const files=[],parts=[];const seen=new Set();for(const x of SRC){if(x.cover){const cb=await idb('get','cover-'+x.id);if(cb){files.push({id:'cover-'+x.id,size:cb.size,type:'image/jpeg'});parts.push(cb)}}const k=x.srcId||x.id;if(x.audio&&!lite&&!seen.has(k)){seen.add(k);const bl=await idb('get',k);if(bl){files.push({id:k,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}if(x.mr){const mb=await idb('get','mr-'+k);if(mb){files.push({id:'mr-'+k,size:mb.size,type:mb.type||'audio/mpeg'});parts.push(mb)}}}}
+ const js=new TextEncoder().encode(JSON.stringify({v:1,songs:SRC,files,folders:FOLD})),hd=new Uint8Array(8);hd.set([75,82,75,49]);new DataView(hd.buffer).setUint32(4,js.length);
+ const d=new Date(),nm='karaoke-'+(only?'new':'backup')+'-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+'.krk',f=new File([hd,js,...parts],nm,{type:'application/octet-stream'}),mb=(f.size/1048576).toFixed(1);
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'노래방 백업'});if(!lite)bkMark(SRC);status((lite?'가벼운 ':'')+'백업 파일('+mb+'MB)을 보냈어요. 새 휴대폰에서 「백업 불러오기」로 열면 돼요.');return}}catch(e){if(e.name==='AbortError'){status('백업을 취소했어요.');return}}
+ const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=nm;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);if(!lite)bkMark(SRC);
  status('백업 파일 '+nm+'('+mb+'MB)을 저장했어요. 구글 드라이브나 카톡 「나에게 보내기」로 옮겨 두세요.')}
 async function restore(fl){try{const ab=await fl.arrayBuffer(),dv=new DataView(ab);if(ab.byteLength<8||dv.getUint32(0)!==0x4B524B31)throw 0;
  const len=dv.getUint32(4),j=JSON.parse(new TextDecoder().decode(new Uint8Array(ab,8,len)));let off=8+len;const map={};
  for(const f of j.files||[]){map[f.id]=new Blob([ab.slice(off,off+f.size)],{type:String(f.type)});off+=f.size}
  for(const k in map)if(typeof k==='string'&&/^(cover-|mr-)?u[\w]+$/.test(k))await idb('put',k,map[k]);
- let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list)||USER.some(u=>u.id===x.id))continue;USER.push(x);n++}
+ let n=0;for(const x of j.songs||[]){if(!x||typeof x.id!=='string'||!Array.isArray(x.list))continue;const ex=USER.find(u=>u.id===x.id);if(ex){if(x.mr&&!ex.mr&&map['mr-'+(x.srcId||x.id)]){ex.mr=x.mr;ex.list=x.list;ex.phr=x.phr;n++}continue}USER.push(x);n++}
  if(Array.isArray(j.folders))for(const f of j.folders){if(!f||typeof f.name!=='string'||!Array.isArray(f.songs))continue;const o=FOLD.find(x=>x.name===f.name);if(o)f.songs.forEach(i=>{if(typeof i==='string'&&!o.songs.includes(i))o.songs.push(i)});else FOLD.push({id:'f'+Date.now()+Math.random().toString(36).slice(2,6),name:f.name.slice(0,30),songs:f.songs.filter(i=>typeof i==='string')})}saveF();
- saveUser();songs();status(n?n+'곡을 불러왔어요! 노래 목록에서 바로 부를 수 있어요.':'새로 불러올 노래가 없어요. 이미 다 들어 있어요.')}
+ bkMark((j.songs||[]).map(x=>USER.find(u=>u&&x&&u.id===x.id)).filter(Boolean));saveUser();songs();status(n?n+'곡을 불러왔어요! 노래 목록에서 바로 부를 수 있어요.':'새로 불러올 노래가 없어요. 이미 다 들어 있어요.')}
  catch(e){status('노래방 백업 파일이 아니거나 망가진 파일이에요.',true)}}
 let bgUrl=null,tFile=null,tUrl=null,mv=null,mvUrl=null,mvOn=load('kb-mv',1)===1,cvOn=load('kb-cv',1)===1,shownBg='';
 async function applyBg(){if(mv)return;const k=cvOn&&song.cover?'cover-'+song.id:'bg';if(k===shownBg)return;shownBg=k;const b=await idb('get',k);if(shownBg!==k)return;
@@ -989,7 +995,7 @@ $('#edCancel').onclick=()=>$('#edOv').classList.remove('on');
 $('#edSave').onclick=()=>{const v=[...document.querySelectorAll('#edL input')].map(x=>({i:+x.dataset.i,x:x.value.trim()}));song.lyr=v.filter(o=>o.x).map(o=>({x:o.x.slice(0,120),t:song.lyr[o.i].t}));saveUser();$('#edOv').classList.remove('on');curPhr=-2;prep();status('가사를 저장했어요.')};
 $('#reAll').onclick=async()=>{const ks=[...new Set(USER.filter(u=>u.audio).map(u=>u.srcId||u.id))];if(!ks.length){status('다시 만들 내 노래가 없어요.',true);return}lock(true);let n=0;
  try{for(let i=0;i<ks.length;i++){const sg=USER.find(u=>(u.srcId||u.id)===ks[i]);status('다시 만드는 중… '+(i+1)+'/'+ks.length+' 「'+sg.title+'」');if(await reanalyze(sg))n++;await new Promise(r=>setTimeout(r))}}finally{lock(false)}status(n+'개 파일의 노래 음정 막대를 새 방식으로 다시 만들었어요.')};
-$('#bkBtn').onclick=()=>backup(false);$('#bkLite').onclick=()=>backup(true);
+$('#bkBtn').onclick=()=>backup(false);$('#bkNew').onclick=()=>backup(false,bkNewList());setTimeout(bkNudge,500);$('#bkLite').onclick=()=>backup(true);
 $('#reFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!song.user)return;await ensure();try{cache[song.id]=await ac.decodeAudioData(await f.arrayBuffer())}catch(er){status('이 파일은 읽을 수 없어요.',true);return}{const k=song.srcId||song.id;cache[k]=cache[song.id];await idb('put',k,f)}$('#reLab').hidden=true;status('원곡을 다시 연결했어요! ▶ 시작을 눌러 보세요.')};$('#bkFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 if(HID.includes(song.id))song=ALL()[0]||song;{const tb=on=>{const d=on==='drum';$('#tabSing').hidden=d;$('#tabDrum').hidden=!d;$('#tbSing').setAttribute('aria-selected',!d);$('#tbDrum').setAttribute('aria-selected',d);if(d&&playing)stop(false);if(!d)dStop(false);dResize()};
  $('#tbSing').onclick=()=>tb('sing');$('#tbDrum').onclick=()=>{tb('drum');ensure();songOpts()}}
