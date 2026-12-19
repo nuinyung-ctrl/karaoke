@@ -207,7 +207,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 43</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 44</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -224,11 +224,16 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .pad.on{transform:scale(.95);filter:brightness(1.35)}
 .pads2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pads2 .pad{min-height:56px}
+.les{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
+.les summary{font-weight:700;color:var(--ink);min-height:40px}.les summary small{font-weight:500;color:var(--mut);margin-left:6px}
+.les[data-done="1"] summary::after{content:" ✓ 완료";color:var(--mint)}
+.les h4{margin:10px 0 4px;font-size:15px}.les p,.les li{font-size:15px;margin:4px 0;color:var(--ink)}.les ul{padding-left:20px;margin:4px 0}
+.les .goal{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
 .dmode{display:flex;gap:6px}.dmode button{flex:1}.dmode button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #dRes p{margin:4px 0}
 </style>
 <section class="band" id="tabDrum" hidden style="padding-top:12px"><div class="dwrap">
-  <div class="dmode"><button id="dmPrac" aria-pressed="true">연습</button><button id="dmGame" aria-pressed="false">게임</button></div>
+  <div class="dmode"><button id="dmLearn" aria-pressed="false">기초 강의</button><button id="dmPrac" aria-pressed="true">연습</button><button id="dmGame" aria-pressed="false">게임</button></div>
   <div class="dscreen"><div class="fig"><canvas id="dcv"></canvas></div>
     <div class="dhud"><div><span id="dhL">패턴</span><b id="dhT">8비트</b></div><div style="text-align:right"><span id="dhR">정확도</span><b id="dhS">—</b></div></div></div>
   <div class="pads">
@@ -243,9 +248,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
       <div class="lab">따라 칠 패턴 — 떨어지는 노트가 노란 선에 닿을 때 패드를 치세요</div>
       <select class="inp" id="dPat"><option value="free">자유 연주 (패턴 없음)</option><option value="b8" selected>8비트</option><option value="b16">16비트</option><option value="disco">디스코</option><option value="rock">록 (필인 포함)</option></select>
       <div class="step"><button id="dBd" aria-label="느리게">−</button><span id="dBv">BPM 90</span><button id="dBu" aria-label="빠르게">+</button></div>
-      <button class="tog" id="dMet" aria-pressed="true">메트로놈</button>
-      <button class="tog" id="dGuide" aria-pressed="false">가이드 소리</button>
     </div>
+    <div class="row" id="dTogRow"><button class="tog" id="dMet" aria-pressed="true">메트로놈</button><button class="tog" id="dGuide" aria-pressed="false">가이드 소리</button></div>
+    <div id="dLearn" hidden style="display:grid;gap:10px"></div>
     <div class="row" id="dGameRow" hidden>
       <div class="lab">난이도 — 노트를 놓치지 말고 콤보를 이어 가세요</div>
       <button class="chip" data-lv="0" aria-pressed="true">쉬움<small>80 BPM · 8마디</small></button>
@@ -947,16 +952,45 @@ function drum(k,at){at=at||ac.currentTime;const o=ac.destination,env=(g,a,dc)=>{
  const nz=(hp,a,dc,f2)=>{const s2=ac.createBufferSource();s2.buffer=noise();const f=ac.createBiquadFilter();f.type=f2||'highpass';f.frequency.value=hp;const g=ac.createGain();env(g,a,dc);s2.connect(f).connect(g).connect(o);s2.start(at);s2.stop(at+dc+.05)};
  const tn=(f1,f2,a,dc)=>{const os=ac.createOscillator(),g=ac.createGain();os.frequency.setValueAtTime(f1,at);os.frequency.exponentialRampToValueAtTime(f2,at+dc*.8);env(g,a,dc);os.connect(g).connect(o);os.start(at);os.stop(at+dc+.05)};
  if(k===3)tn(150,45,1,.35);else if(k===1){nz(1200,.6,.18);tn(200,140,.35,.12)}else if(k===0)nz(7500,.35,.05);else if(k===2)tn(240,110,.8,.3);else if(k==='open')nz(6500,.3,.35);else if(k==='crash')nz(4500,.45,1.3)}
-const PAT={b8:[[0,2,4,6,8,10,12,14],[4,12],[],[0,8]],b16:[[...Array(16).keys()],[4,12],[],[0,6,8]],disco:[[2,6,10,14],[4,12],[],[0,4,8,12]],rock:[[0,2,4,6,8,10,12,14],[4,12],[],[0,3,8,10]]};
+const LES=[
+{id:'l1',t:'1. 드럼 세트와 소리 알기',bpm:0,pat:null,goal:'패드 6개를 하나씩 눌러 소리를 들어 보세요. 목표 없이 넘어가도 돼요.',
+ what:'드럼은 손으로 치는 하이햇·스네어·탐·심벌과 발로 밟는 킥(베이스 드럼)으로 이뤄져요. 노래에서 각자 맡은 역할이 있어요.',
+ tips:['하이햇: 「치치치치」 박자를 잘게 쪼개 주는 시계 역할','스네어: 「딱!」 2·4박을 때리는 노래의 뼈대','킥: 「쿵」 1·3박을 받쳐 주는 바닥','탐: 「둥둥」 필인(분위기 바꾸는 장식)에 써요','크래시: 「촤악」 새 구간이 시작될 때 한 번']},
+{id:'l2',t:'2. 박자 세기 — 4분음표',bpm:70,pat:'q4',goal:'BPM 70에서 스네어 4분음표를 정확도 85% 이상으로',
+ what:'모든 드럼 연습은 박자를 일정하게 세는 데서 시작해요. 메트로놈 「틱」마다 스네어를 한 번씩 쳐 보세요.',
+ tips:['입으로 「하나, 둘, 셋, 넷」을 소리 내서 세면 훨씬 쉬워요','손목에 힘을 빼고, 패드를 누르기보다 「톡」 튕긴다는 느낌으로','늦어지면 BPM을 낮춰도 돼요. 빠르기보다 일정함이 먼저예요']},
+{id:'l3',t:'3. 하이햇 8분음표',bpm:70,pat:'h8',goal:'BPM 70에서 하이햇 8분음표를 정확도 85% 이상으로',
+ what:'한 박을 둘로 나눠 「하나 앤 둘 앤」에 맞춰 하이햇을 쳐요. 대부분의 노래에서 하이햇이 하는 일이에요.',
+ tips:['「하나-앤-둘-앤-셋-앤-넷-앤」 8번 세기','모든 음을 같은 세기로 치는 게 목표예요','오른손잡이라면 실제 드럼에서는 오른손으로 하이햇을 쳐요']},
+{id:'l4',t:'4. 백비트 — 킥과 스네어',bpm:70,pat:'kb',goal:'BPM 70에서 킥(1·3박)과 스네어(2·4박)를 정확도 85% 이상으로',
+ what:'「쿵-딱-쿵-딱」. 킥이 1·3박, 스네어가 2·4박을 치는 백비트는 거의 모든 대중음악의 기본이에요.',
+ tips:['「쿵(하나) 딱(둘) 쿵(셋) 딱(넷)」 소리 내며 치기','실제 드럼에서는 킥을 오른발로 밟아요','스네어는 조금 세게, 킥은 바닥을 받친다는 느낌으로']},
+{id:'l5',t:'5. 기본 8비트 합치기',bpm:65,pat:'b8',goal:'BPM 65에서 8비트를 정확도 85% 이상으로',
+ what:'3단계 하이햇 위에 4단계 백비트를 얹으면 「기본 8비트」가 돼요. 손과 발이 따로 움직이는 첫 연습이에요.',
+ tips:['처음엔 「가이드 소리」를 켜고 몇 번 들어 보세요','하이햇은 쉬지 않고 계속, 킥·스네어는 그 위에 함께 친다고 생각해요','틀려도 멈추지 말고 다음 마디에서 다시 맞추는 연습이 중요해요']},
+{id:'l6',t:'6. 16분음표 하이햇',bpm:60,pat:'b16',goal:'BPM 60에서 16비트를 정확도 85% 이상으로',
+ what:'한 박을 넷으로 나눠 「하나 이 앤 아」에 맞춰 하이햇을 쳐요. 빠르고 촘촘한 느낌의 곡에 쓰여요.',
+ tips:['「1-e-&-a, 2-e-&-a…」로 세요','실제 드럼에서는 양손을 번갈아(오른손-왼손) 하이햇을 쳐요','속도보다 고르게 치는 게 중요해요. 느리게 시작하세요']},
+{id:'l7',t:'7. 킥 변형 — 록 비트',bpm:75,pat:'rock0',goal:'BPM 75에서 록 비트를 정확도 85% 이상으로',
+ what:'킥을 「하나」, 「둘의 앤」 등에 더 넣으면 리듬이 살아나요. 같은 백비트라도 킥 위치에 따라 느낌이 달라져요.',
+ tips:['킥이 하이햇 사이 「앤」에 들어가는 순간에 집중','어려우면 하이햇을 빼고 킥과 스네어만 먼저 맞춰 보세요']},
+{id:'l8',t:'8. 필인 기초',bpm:70,pat:'fill',goal:'BPM 70에서 필인이 들어간 비트를 정확도 85% 이상으로',
+ what:'4마디마다 마지막 박에 스네어·탐을 연달아 쳐서 「이제 다음 구간이에요」라고 알려 주는 게 필인이에요.',
+ tips:['필인 뒤 다음 마디 첫 박(킥)에 정확히 돌아오는 게 핵심','필인은 빨라지기 쉬워요. 메트로놈에 맞춰 차분하게','필인이 끝난 첫 박에 크래시를 같이 치면 더 멋져요']},
+{id:'l9',t:'9. 디스코와 오픈 하이햇',bpm:90,pat:'disco',goal:'BPM 90에서 디스코 비트를 정확도 85% 이상으로',
+ what:'킥을 매 박 「쿵쿵쿵쿵」 밟고, 하이햇을 박 사이 「앤」에만 쳐요. 신나는 댄스곡의 기본이에요.',
+ tips:['킥 4번이 흔들리지 않게 시계처럼','하이햇은 「앤」에만. 오픈 하이햇 패드로 바꿔 쳐 보면 디스코 느낌이 살아나요']}];
+const PAT={q4:[[],[0,4,8,12],[],[]],h8:[[0,2,4,6,8,10,12,14],[],[],[]],kb:[[],[4,12],[],[0,8]],rock0:[[0,2,4,6,8,10,12,14],[4,12],[],[0,3,8,10]],fill:[[0,2,4,6,8,10,12,14],[4,12],[],[0,8]],
+ b8:[[0,2,4,6,8,10,12,14],[4,12],[],[0,8]],b16:[[...Array(16).keys()],[4,12],[],[0,6,8]],disco:[[2,6,10,14],[4,12],[],[0,4,8,12]],rock:[[0,2,4,6,8,10,12,14],[4,12],[],[0,3,8,10]]};
 function bars(name,n,fillEvery){const ev=[];for(let b=0;b<n;b++){const p=PAT[name];const fill=fillEvery&&(b%fillEvery===fillEvery-1);
   p.forEach((st,l)=>st.forEach(x=>{if(fill&&x>=12&&l!==3)return;ev.push({l,s:b*16+x})}));if(fill){[12,13,14,15].forEach((x,i)=>ev.push({l:i<2?1:2,s:b*16+x}))}}return ev}
 function level(lv){if(lv===0)return{bpm:80,ev:bars('b8',8,0),name:'쉬움'};if(lv===1){const e=[...bars('b8',4,4),...bars('rock',8,4).map(o=>({l:o.l,s:o.s+64}))];return{bpm:100,ev:e,name:'보통'}}
  const e=[...bars('b16',4,4),...bars('rock',4,2).map(o=>({l:o.l,s:o.s+64})),...bars('b16',8,2).map(o=>({l:o.l,s:o.s+128}))];return{bpm:120,ev:e,name:'어려움'}}
 function dStart(){try{document.querySelector('.dscreen').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}ensure().then(()=>{const st=ac.currentTime+.3;let bpm=dBpm,ev=[],loopN=0,name;
- if(dMode==='game'){const L=level(dLv);bpm=L.bpm;ev=L.ev;name=L.name}else{name=$('#dPat').selectedOptions[0].textContent;if($('#dPat').value!=='free'){ev=bars($('#dPat').value,4,$('#dPat').value==='rock'?4:0);loopN=64}}
+ let pat=null,fe=0;if(dMode==='game'){const L=level(dLv);bpm=L.bpm;ev=L.ev;name=L.name}else if(dMode==='learn'&&curLes){pat=curLes.pat;fe=pat==='fill'?4:0;bpm=curLes.bpm;name=curLes.t;ev=bars(pat,4,fe);loopN=64}else{name=$('#dPat').selectedOptions[0].textContent;if($('#dPat').value!=='free'){pat=$('#dPat').value;fe=pat==='rock'?4:0;ev=bars(pat,4,fe);loopN=64}}
  const sp=60/bpm/4,lead=16*sp,notes=ev.map(o=>({l:o.l,t:st+lead+o.s*sp,hit:0})).sort((a,b)=>a.t-b.t);
  for(let i=0;i<4;i++)drum(i===0?'open':0,st+i*4*sp);
- dRun={st,sp,lead,notes,loopN,bpm,name,score:0,combo:0,max:0,P:0,G:0,M:0,offs:[],last:null,schedTo:st+lead,end:dMode==='game'?notes[notes.length-1].t+1.2:Infinity,fx:[]};
+ dRun={st,sp,lead,notes,loopN,bpm,name,pat,fe,les:dMode==='learn'?curLes:null,score:0,combo:0,max:0,P:0,G:0,M:0,offs:[],last:null,schedTo:st+lead,end:dMode==='game'?notes[notes.length-1].t+1.2:Infinity,fx:[]};
  $('#dGo').textContent='■ 그만';$('#dhL').textContent=dMode==='game'?'점수':'패턴';$('#dhT').textContent=dMode==='game'?'0':name;$('#dhR').textContent=dMode==='game'?'콤보':'정확도';$('#dhS').textContent='—';
  status2(dMode==='game'?name+' — 4박 뒤에 노트가 내려와요':'4박 뒤에 시작해요. 그만두려면 ■ 그만을 누르세요.');requestAnimationFrame(dLoop)})}
 function status2(t){$('#dStat').textContent=t}
@@ -965,15 +999,17 @@ function dStop(show){if(!dRun)return;const r=dRun;dRun=null;$('#dGo').textConten
  let h='<p>Perfect <b style="display:inline">'+r.P+'</b> · Good <b style="display:inline">'+r.G+'</b> · Miss <b style="display:inline">'+r.M+'</b></p><p>정확도 '+Math.round(acc*100)+'% · 최대 콤보 '+r.max+'</p>';
  if(dMode==='game'){const k='kb-dbest-'+dLv,b=Math.max(load(k,0),r.score);save(k,b);h='<p style="font-size:22px;font-weight:700">'+r.score+'점</p><p>최고 점수 '+b+'점</p>'+h}
  if(r.offs.length>=8)h+='<p>평균 '+Math.abs(Math.round(avg))+'ms '+(avg>0?'늦게':'일찍')+' 쳤어요.'+(Math.abs(avg)>25?' 항상 그렇다면 「타이밍 보정」을 '+Math.round(dLat-avg)+'ms로 해 보세요.':' 타이밍이 정확해요!')+'</p>';
- $('#dRt').textContent=(dMode==='game'?'드럼 게임 · ':'드럼 연습 · ')+r.name;$('#dRn').textContent=gr;$('#dRes').innerHTML=h;$('#dOv').classList.add('on')}
+ if(r.les){const ok=acc>=.85&&(r.P+r.G)>=16;if(ok){const d=new Set(JSON.parse(localStorage.getItem('kb-dles')||'[]'));d.add(r.les.id);try{localStorage.setItem('kb-dles',JSON.stringify([...d]))}catch(e){}renderLes()}
+  const nx=LES[LES.indexOf(r.les)+1];h='<p style="font-size:18px;font-weight:700">'+(ok?'목표 달성! ✓':'조금만 더!')+'</p><p>'+r.les.goal+'</p>'+h+(ok?(nx?'<p>다음 단계: '+nx.t+'</p>':'<p>기초 과정을 모두 마쳤어요! 이제 「게임」에 도전해 보세요.</p>'):'<p>'+((r.P+r.G)<16?'16번 이상 맞춰야 평가돼요. 조금 더 길게 쳐 보세요.':'BPM을 낮춰 연습하다가 다시 도전해 보세요.')+'</p>')}
+ $('#dRt').textContent=(dMode==='game'?'드럼 게임 · ':r.les?'기초 강의 · ':'드럼 연습 · ')+r.name;$('#dRn').textContent=gr;$('#dRes').innerHTML=h;$('#dOv').classList.add('on')}
 function hit(l){const now=ac.currentTime-dLat/1000;drum(l);const pe=document.querySelector('.pad[data-l="'+l+'"]');if(pe){pe.classList.add('on');setTimeout(()=>pe.classList.remove('on'),90)}
  if(!dRun||!dRun.notes.length)return;let best=null,bd=1;for(const n of dRun.notes){if(n.l!==l||n.hit)continue;const d=now-n.t;if(Math.abs(d)<bd){bd=Math.abs(d);best=n}if(n.t>now+.2)break}
  if(!best||bd>.15)return;const d=now-best.t;best.hit=1;dRun.offs.push(d);const pf=Math.abs(d)<=.05;if(pf){dRun.P++;dRun.score+=300+dRun.combo*5}else{dRun.G++;dRun.score+=100+dRun.combo*2}dRun.combo++;dRun.max=Math.max(dRun.max,dRun.combo);
  dRun.fx.push({l,txt:pf?'Perfect':(d<0?'Good (빠름)':'Good (늦음)'),t:ac.currentTime})}
 function dLoop(){if(!dRun)return;requestAnimationFrame(dLoop);const r=dRun,now=ac.currentTime,W=dcv.clientWidth,H=dcv.clientHeight,px=window.devicePixelRatio||1;dg.setTransform(px,0,0,px,0,0);dg.clearRect(0,0,W,H);
- if(r.loopN&&r.notes.length&&now>r.notes[r.notes.length-1].t-2){const base=r.notes[r.notes.length-1].t,ev=bars($('#dPat').value,4,$('#dPat').value==='rock'?4:0),t0=Math.ceil((base-r.st-r.lead)/(64*r.sp)+1e-6)*64*r.sp+r.st+r.lead;ev.forEach(o=>r.notes.push({l:o.l,t:t0+o.s*r.sp,hit:0}));r.notes.sort((a,b)=>a.t-b.t)}
- while(r.schedTo<now+.3){const s2=Math.round((r.schedTo-r.st)/r.sp);if(dMode==='prac'&&$('#dMet').getAttribute('aria-pressed')==='true'&&s2%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=s2%16===0?1600:1000;g.gain.setValueAtTime(.08,r.schedTo);g.gain.exponentialRampToValueAtTime(.001,r.schedTo+.05);o.connect(g).connect(ac.destination);o.start(r.schedTo);o.stop(r.schedTo+.06)}
-  if(dMode==='prac'&&$('#dGuide').getAttribute('aria-pressed')==='true')r.notes.filter(n=>Math.abs(n.t-r.schedTo)<r.sp/2).forEach(n=>drum(n.l,n.t));r.schedTo+=r.sp}
+ if(r.loopN&&r.notes.length&&now>r.notes[r.notes.length-1].t-2){const base=r.notes[r.notes.length-1].t,ev=bars(r.pat,4,r.fe),t0=Math.ceil((base-r.st-r.lead)/(64*r.sp)+1e-6)*64*r.sp+r.st+r.lead;ev.forEach(o=>r.notes.push({l:o.l,t:t0+o.s*r.sp,hit:0}));r.notes.sort((a,b)=>a.t-b.t)}
+ while(r.schedTo<now+.3){const s2=Math.round((r.schedTo-r.st)/r.sp);if(dMode!=='game'&&$('#dMet').getAttribute('aria-pressed')==='true'&&s2%4===0){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=s2%16===0?1600:1000;g.gain.setValueAtTime(.08,r.schedTo);g.gain.exponentialRampToValueAtTime(.001,r.schedTo+.05);o.connect(g).connect(ac.destination);o.start(r.schedTo);o.stop(r.schedTo+.06)}
+  if(dMode!=='game'&&$('#dGuide').getAttribute('aria-pressed')==='true')r.notes.filter(n=>Math.abs(n.t-r.schedTo)<r.sp/2).forEach(n=>drum(n.l,n.t));r.schedTo+=r.sp}
  for(const n of r.notes)if(!n.hit&&now-dLat/1000-n.t>.15){n.hit=2;r.M++;r.combo=0;r.fx.push({l:n.l,txt:'Miss',t:now})}
  if(r.notes.length>400)r.notes=r.notes.filter(n=>n.t>now-2);
  const lw=W/4,hy=H-46,pps=H*.55/(r.sp*16*.75);for(let l=0;l<4;l++){dg.fillStyle=l%2?'#ffffff08':'#ffffff03';dg.fillRect(l*lw,0,lw,H);dg.fillStyle='#ffffff55';dg.font='13px "Noto Sans KR"';dg.textAlign='center';dg.fillText(DL[l],l*lw+lw/2,H-14)}
@@ -985,9 +1021,11 @@ function dLoop(){if(!dRun)return;requestAnimationFrame(dLoop);const r=dRun,now=a
  if(now>r.end)dStop(true)}
 document.querySelectorAll('.pad').forEach(p=>p.addEventListener('pointerdown',e=>{e.preventDefault();ensure();if(p.dataset.l!=null)hit(+p.dataset.l);else{drum(p.dataset.x);p.classList.add('on');setTimeout(()=>p.classList.remove('on'),90)}}));
 document.addEventListener('keydown',e=>{if($('#tabDrum').hidden||e.repeat||e.target.matches('input,textarea,select'))return;const m={KeyD:0,KeyF:1,KeyJ:2,KeyK:3}[e.code];if(m!=null){e.preventDefault();ensure();hit(m)}else if(e.code==='KeyS'){ensure();drum('open')}else if(e.code==='Space'){e.preventDefault();ensure();drum('crash')}});
-$('#dGo').onclick=()=>{if(dRun)dStop(dMode==='prac'&&(dRun.P+dRun.G+dRun.M)>=8);else dStart()};
-const dm=m=>{if(dRun)dStop(false);dMode=m;$('#dmPrac').setAttribute('aria-pressed',m==='prac');$('#dmGame').setAttribute('aria-pressed',m==='game');$('#dPracRow').hidden=m!=='prac';$('#dGameRow').hidden=m!=='game';$('#dhL').textContent=m==='game'?'점수':'패턴';$('#dhT').textContent=m==='game'?['쉬움','보통','어려움'][dLv]:$('#dPat').selectedOptions[0].textContent;$('#dhS').textContent='—';status2(m==='game'?'난이도를 고르고 ▶ 시작을 누르세요. 최고 점수: '+load('kb-dbest-'+dLv,0)+'점':'패턴을 고르고 ▶ 시작을 누르세요.')};
-$('#dmPrac').onclick=()=>dm('prac');$('#dmGame').onclick=()=>dm('game');
+$('#dGo').onclick=()=>{if(dRun)dStop(dMode!=='game'&&(dRun.P+dRun.G+dRun.M)>=8);else{if(dMode==='learn'&&(!curLes||!curLes.pat)){status2('위 강의에서 「이 연습 시작」을 눌러 주세요.');return}dStart()}};
+let curLes=null;const dm=m=>{if(dRun)dStop(false);dMode=m;$('#dmLearn').setAttribute('aria-pressed',m==='learn');$('#dmPrac').setAttribute('aria-pressed',m==='prac');$('#dmGame').setAttribute('aria-pressed',m==='game');$('#dPracRow').hidden=m!=='prac';$('#dGameRow').hidden=m!=='game';$('#dLearn').hidden=m!=='learn';$('#dTogRow').hidden=m==='game';if(m==='learn'){renderLes();$('#dhL').textContent='강의';$('#dhT').textContent=curLes?curLes.t.replace(/^\d+\. /,''):'기초 강의';$('#dhS').textContent='—';status2('위에서부터 차례로 펼쳐 읽고 「이 연습 시작」을 눌러 보세요.');return}$('#dhL').textContent=m==='game'?'점수':'패턴';$('#dhT').textContent=m==='game'?['쉬움','보통','어려움'][dLv]:$('#dPat').selectedOptions[0].textContent;$('#dhS').textContent='—';status2(m==='game'?'난이도를 고르고 ▶ 시작을 누르세요. 최고 점수: '+load('kb-dbest-'+dLv,0)+'점':'패턴을 고르고 ▶ 시작을 누르세요.')};
+$('#dmLearn').onclick=()=>dm('learn');$('#dmPrac').onclick=()=>dm('prac');
+function renderLes(){const done=new Set(JSON.parse(localStorage.getItem('kb-dles')||'[]'));$('#dLearn').innerHTML='<p style="margin:0;color:var(--mut);font-size:14px">완료 '+done.size+' / '+LES.length+' · 앱 패드는 손가락으로 치지만, 박자와 손발 나누기는 실제 드럼과 똑같이 연습돼요.</p>'+LES.map(l=>'<details class="les" data-done="'+(done.has(l.id)?1:0)+'"><summary>'+l.t+(l.bpm?'<small>BPM '+l.bpm+'</small>':'')+'</summary><h4>무엇을 배우나요</h4><p>'+l.what+'</p><h4>기본 팁</h4><ul>'+l.tips.map(x=>'<li>'+x+'</li>').join('')+'</ul><div class="goal">목표: '+l.goal+'</div>'+(l.pat?'<button data-les="'+l.id+'" style="background:var(--mag);border-color:var(--mag);color:#fff;font-weight:700">이 연습 시작</button>':'')+'</details>').join('')}
+$('#dLearn').onclick=e=>{const b=e.target.closest('button[data-les]');if(!b)return;curLes=LES.find(l=>l.id===b.dataset.les);$('#dhT').textContent=curLes.t.replace(/^\d+\. /,'');if(dRun)dStop(false);dStart()};$('#dmGame').onclick=()=>dm('game');
 $('#dGameRow').onclick=e=>{const b=e.target.closest('.chip');if(!b||dRun)return;dLv=+b.dataset.lv;document.querySelectorAll('#dGameRow .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));$('#dhT').textContent=['쉬움','보통','어려움'][dLv];status2('최고 점수: '+load('kb-dbest-'+dLv,0)+'점')};
 $('#dPat').onchange=()=>{$('#dhT').textContent=$('#dPat').selectedOptions[0].textContent;if(dRun){dStop(false);dStart()}};
 const sb=d=>{dBpm=Math.max(50,Math.min(180,dBpm+d));$('#dBv').textContent='BPM '+dBpm;if(dRun&&dMode==='prac'){dStop(false);dStart()}};$('#dBd').onclick=()=>sb(-5);$('#dBu').onclick=()=>sb(5);
