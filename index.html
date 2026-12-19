@@ -199,7 +199,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 40</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 42</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -231,7 +231,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
   <div class="n" id="rN">0</div>
   <p class="msg" id="rMsg"></p>
   <div class="stats"><div><b id="rP">—</b><span>음정 정확도</span></div><div><b id="rC">—</b><span>소리 낸 비율</span></div><div><b id="rBest">—</b><span>이 노래 최고 점수</span></div><div><b id="rK">—</b><span>키 · 템포</span></div></div>
-  <p style="font-size:13px;color:#b9c6d6;margin-bottom:4px">음표별 정확도 (민트 좋음 · 노랑 보통 · 빨강 아쉬움)</p>
+  <p style="font-size:13px;color:#b9c6d6;margin-bottom:4px">음표별 정확도 (초록 좋음 · 노랑 보통 · 회색 아쉬움)</p>
   <div class="blocks" id="rBlocks"></div>
   <div class="fb" id="rFb"></div>
   <button id="again">다시 부르기</button><button class="alt" id="close">닫기</button>
@@ -578,7 +578,7 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
   const dur=fr[fr.length-1].t-fr[0].t,fq=dur>0?zc/2/dur:0,sd=[...dv].sort((a,b)=>a-b),ext=(sd[Math.floor(sd.length*.9)]-sd[Math.floor(sd.length*.1)])*50;if(fq>=4&&fq<=8&&ext>=15&&ext<=90)vib++});
  const hold=longs.filter(n=>n.f>0),holdR=hold.length?S(hold,n=>n.v/n.f)/hold.length:0;
  const okN=sung.filter(n=>acc(n)>=.7),nm=m=>SOL[((m%12)+12)%12]+(Math.floor(m/12)-1);
- if(all>=.8)gi('음정이 정확해요','부른 음의 정확도가 '+Math.round(all*100)+'%예요.');
+ if(S(sung,n=>n.g)/Math.max(1,V)>=.8)gi('음정이 정확해요','소리 낸 부분의 음정 정확도가 '+Math.round(S(sung,n=>n.g)/Math.max(1,V)*100)+'%예요.');
  if(Math.abs(bias)<=12&&all>=.5)gi('음이 한쪽으로 치우치지 않아요','평균 '+(bias>0?'+':'')+Math.round(bias)+'센트로, 높거나 낮게 부르는 버릇이 거의 없어요.');
  if(stab<=10&&all>=.5)gi('음을 흔들림 없이 유지해요','한 음을 내는 동안 평균 '+Math.round(stab)+'센트만 움직였어요.');
  if(hi.length>2&&ha>=all&&ha>=.6)gi('고음에서도 음정이 정확해요','높은 음의 정확도가 '+Math.round(ha*100)+'%로 전체보다 낮지 않아요.');
@@ -587,8 +587,24 @@ function feedback(){const sung=notes.filter(n=>n.v>2),out=[];
  if(hold.length>=2&&holdR>=.85)gi('긴 음을 끝까지 유지해요','길게 끄는 음 '+hold.length+'개를 평균 '+Math.round(holdR*100)+'% 끝까지 소리 냈어요.');
  if(vib>=2)gi('긴 음에 비브라토가 있어요','길게 끈 음 '+vibN+'개 중 '+vib+'개에서 일정한 떨림(비브라토)이 들렸어요.');
  if(hold.length>=2&&holdR<.6)item('긴 음 끝이 끊겨요','길게 끄는 음을 평균 '+Math.round(holdR*100)+'%만 소리 냈어요. 음이 끝날 때까지 숨을 아껴서 소리를 이어 보세요.',trB('long'));
+ const cl=x=>Math.max(0,Math.min(100,Math.round(x)));
+ const allV=S(sung,n=>n.g)/Math.max(1,V),SC=[['음정 정확도',cl(allV*100)],['치우침 없음',cl(100-Math.abs(bias)*2)],['안정감',cl(100-stab*4)],['고음',hi.length>=2?cl(ha*100):null],['음 도약',lp.length>=2?cl(la*100):null],['박자',on.length>=3?cl(100-late*300):null],['긴 음 유지',hold.length>=2?cl(holdR*100):cl(cov*100)],['비브라토',vibN>=1?cl(vib/vibN*100):null]];
+ const key='kb-radar-'+(song.srcId?song.id:song.id);let prev=null;try{prev=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}try{localStorage.setItem(key,JSON.stringify(SC.map(x=>x[1])))}catch(e){}
+ const val=SC.filter(x=>x[1]!=null),wv=val.filter(x=>x[0]!=='비브라토'),bestD=val.reduce((a,b)=>b[1]>a[1]?b:a,val[0]),worstD=wv.length?wv.reduce((a,b)=>b[1]<a[1]?b:a,wv[0]):null;
+ const R=96,cx0=160,cy0=128,pt=(i,v)=>{const a=-Math.PI/2+i*Math.PI/4;return[(cx0+Math.cos(a)*R*v/100).toFixed(1),(cy0+Math.sin(a)*R*v/100).toFixed(1)]};
+ const ring=v=>'<polygon points="'+SC.map((_,i)=>pt(i,v).join(',')).join(' ')+'" fill="none" stroke="#ffffff22"/>';
+ const poly=(arr,st)=>'<polygon points="'+arr.map((v,i)=>v==null?null:pt(i,v).join(',')).filter(Boolean).join(' ')+'" '+st+'/>';
+ const lab=SC.map(([n,v],i)=>{const a=-Math.PI/2+i*Math.PI/4,x=cx0+Math.cos(a)*(R+22),y=cy0+Math.sin(a)*(R+16)+4,an=Math.abs(Math.cos(a))<.3?'middle':Math.cos(a)>0?'start':'end';
+  return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="'+an+'" font-size="12" fill="'+(v==null?'#8b98aa':'#e8eef5')+'">'+n+'</text><text x="'+x.toFixed(1)+'" y="'+(y+14).toFixed(1)+'" text-anchor="'+an+'" font-size="12" font-weight="700" fill="'+(v==null?'#8b98aa':'#ffd23e')+'">'+(v==null?'측정 안 됨':v)+'</text>'}).join('');
+ const radar='<svg viewBox="-10 0 340 272" width="100%" style="max-width:360px;display:block;margin:6px auto 2px" role="img" aria-label="능력치 그래프">'+[25,50,75,100].map(ring).join('')
+  +SC.map((_,i)=>'<line x1="'+cx0+'" y1="'+cy0+'" x2="'+pt(i,100)[0]+'" y2="'+pt(i,100)[1]+'" stroke="#ffffff18"/>').join('')
+  +(prev&&prev.length===8?poly(prev,'fill="none" stroke="#b9c6d6" stroke-dasharray="4 4" stroke-width="1.5"'):'')
+  +poly(SC.map(x=>x[1]),'fill="#2f7dff55" stroke="#ffd23e" stroke-width="2.5" stroke-linejoin="round"')+lab+'</svg>'
+  +(prev&&prev.length===8?'<p style="text-align:center;font-size:13px;color:#b9c6d6;margin:0 0 8px">점선은 지난번 이 노래를 불렀을 때예요</p>':'');
+ const summ='<div><b>가장 좋은 점: '+bestD[0]+' ('+bestD[1]+'점)</b><p>'+(good.length?'8가지 능력 중 이 부분이 제일 높아요.':'기준을 넘는 강점은 아직 없지만, 그나마 가장 나은 건 이 부분이에요.')+'</p></div>'
+  +(worstD&&worstD!==bestD?(worstD[1]>=80?'<div><b>상대적으로 낮은 점: '+worstD[0]+' ('+worstD[1]+'점)</b><p>이미 잘하는 수준이라 크게 신경 쓰지 않아도 돼요. 굳이 하나 더 다듬는다면 이 부분이에요.</p></div>':'<div><b>가장 약한 점: '+worstD[0]+' ('+worstD[1]+'점)</b><p>점수를 올리기 가장 쉬운 부분이에요. 아래 보완할 점의 연습을 먼저 해 보세요.</p></div>'):'')+'<p style="font-size:13px;color:#b9c6d6;margin:0 0 12px">비브라토는 노래 스타일이라 없어도 약점으로 치지 않아요.</p>';
  const rng=okN.length>=3?'<p style="margin:4px 0 12px;color:#d3dce8">편하게 정확히 낸 음역: <b style="display:inline">'+nm(Math.min(...okN.map(n=>n.m)))+' ~ '+nm(Math.max(...okN.map(n=>n.m)))+'</b></p>':'';
- return '<h3>강점</h3>'+(good.length?good.join(''):'<div><b>아직 뚜렷한 강점은 없어요</b><p>정확도나 안정감이 기준을 넘는 부분이 없었어요. 아래 보완할 점부터 연습해 보세요.</p></div>')+rng
+ return '<h3>능력치</h3>'+radar+summ+'<h3>강점</h3>'+(good.length?good.join(''):'<div><b>아직 뚜렷한 강점은 없어요</b><p>정확도나 안정감이 기준을 넘는 부분이 없었어요. 아래 보완할 점부터 연습해 보세요.</p></div>')+rng
   +'<h3>보완할 점</h3>'+(out.length?out.join(''):'<div><b>고칠 점이 없어요</b><p>음정, 박자, 호흡 모두 기준 안에 있어요. 키를 하나 올리거나 더 어려운 곡에 도전해 보세요.</p>'+trB('high')+'</div>')}
 async function backup(lite){if(!USER.length){status('백업할 내 노래가 아직 없어요.',true);return}status('백업 파일 만드는 중…');
  const files=[],parts=[];const seen=new Set();for(const x of USER){if(x.cover){const cb=await idb('get','cover-'+x.id);if(cb){files.push({id:'cover-'+x.id,size:cb.size,type:'image/jpeg'});parts.push(cb)}}const k=x.srcId||x.id;if(x.audio&&!lite&&!seen.has(k)){seen.add(k);const bl=await idb('get',k);if(bl){files.push({id:k,size:bl.size,type:bl.type||'audio/mpeg'});parts.push(bl)}if(x.mr){const mb=await idb('get','mr-'+k);if(mb){files.push({id:'mr-'+k,size:mb.size,type:mb.type||'audio/mpeg'});parts.push(mb)}}}}
