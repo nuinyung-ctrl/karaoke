@@ -156,7 +156,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <button class="chip" data-tr="beat">박자<small>제때 들어가기</small></button>
   </div>
   <details class="rec" id="vBox"><summary>기초 강의 — 자세 · 호흡 · 발성 · 음정 · 표현 (처음이면 여기부터)</summary>
-  <p style="margin:4px 0 8px;color:var(--mut);font-size:14px">자세와 목 관리부터 호흡, 발성, 음정, 비브라토까지 14단계예요. 단계를 고르고 ▶ 시작을 누르면 마이크로 듣고 통과했는지 알려 줘요. <span id="vProg"></span></p>
+  <p style="margin:4px 0 8px;color:var(--mut);font-size:14px">자세와 목 관리부터 호흡, 발성, 음정, 비브라토까지 15단계예요. 단계를 고르고 ▶ 시작을 누르면 마이크로 듣고 통과했는지 알려 줘요. <span id="vProg"></span></p>
   <div class="row" id="vList"></div>
   <div id="vPanel" hidden style="margin-top:10px">
    <h3 id="vT" style="margin:0 0 6px"></h3><p id="vWhat" style="margin:0 0 8px"></p>
@@ -228,7 +228,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 52</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 53</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -458,7 +458,7 @@ function cutOf(s,ab){const ch=ab.getChannelData(0),sr=ab.sampleRate,W=Math.floor
  const th=Math.max(.003,pk*.03);let a=0,z=r.length-1;while(a<r.length&&r[a]<th)a++;while(z>a&&r[z]<th)z--;
  return{s:Math.max(0,a*.05-.3),e:Math.min(ab.duration,(z+1)*.05+.8)}}
 let usingMr=false,curD=0;
-function begin(t0,lead,ab,c,d=0){quietT=0;quietWarned=false;perf=[];hist=[];idx=0;playing=true;T0=t0;
+function begin(t0,lead,ab,c,d=0){quietT=0;quietWarned=false;perf=[];VF=[];hist=[];idx=0;playing=true;T0=t0;
  if(ab){songSrc=ac.createBufferSource();songSrc.buffer=ab;songGraph(ab);songSrc.connect(songIn);{const p0=(c?c.s:(song.off||0))+d,w=c?t0+c.s:t0;songSrc.start(w+Math.max(0,-p0),Math.max(0,p0))}songEnd=c?c.e:song.off!=null?song.beats+.5:ab.duration-d}
  guideG=ac.createGain();guideG.gain.value=guide?1:0;guideG.connect(ac.destination);
  if(!ab)notes.forEach(n=>tone(hz(n.m),T0+n.s,n.len*.92,.16,'triangle',guideG));
@@ -485,6 +485,7 @@ function loop(){requestAnimationFrame(loop);an.getFloatTimeDomainData(buf);let r
  const f=detect(buf,ac.sampleRate,.5,.004);let m=null;
  if(f>0){smooth.push(69+12*Math.log2(f/440));if(smooth.length>3)smooth.shift();const s=[...smooth].sort((a,b)=>a-b);m=s[s.length>>1]}else smooth.length=0;
  const now=ac.currentTime,t=playing?now-T0-lat():-1.5;let cur=null;
+ if(playing&&t>0)vfPush(t,m,buf,ac.sampleRate);
  if(playing){while(idx<notes.length&&notes[idx].s+notes[idx].len<=t)idx++;const n=notes[idx];if(n&&t>=n.s)cur=n;
   if(cur&&m!=null&&cur.on==null)cur.on=t-cur.s;
   if(cur&&m!=null&&perf.length<60000)perf.push({t,n:idx,dv:diff(m,cur.m)});
@@ -533,7 +534,7 @@ function result(){const r=tally(),best=Math.max(load('kb-'+song.id,0),r.s);save(
  $('#rP').textContent=Math.round(r.p*100)+'%';$('#rC').textContent=Math.round(r.c*100)+'%';$('#rBest').textContent=best;
  $('#rK').textContent=(key>0?'+':'')+key+' · '+Math.round(tempo*100)+'%';
  $('#rBlocks').innerHTML=notes.map(n=>'<i style="background:'+col(n.f?n.g/n.f:0)+'" title="'+SOL[n.m0%12]+'"></i>').join('');
- $('#rFb').innerHTML=feedback();
+ $('#rFb').innerHTML=feedback()+genreSong();
  $('#ov').classList.add('on');$('#again').focus();
  let v=0;const tick=()=>{v=Math.min(r.s,v+Math.max(1,Math.ceil((r.s-v)/8)));$('#rN').textContent=v;if(v<r.s)setTimeout(tick,40)};tick()}
 
@@ -995,6 +996,8 @@ const VL=[
   steps:['「우-」나 「응-」으로 시작.','편한 낮은 음에서 사이렌처럼 높은 음까지 천천히.','다시 천천히 내려와요.','8초 동안 두세 번.'],tips:['꺾이는 곳에서 소리를 줄이면 넘어가기 쉬워요.','억지로 높이 가지 말고 편한 만큼만.']},
  {ch:'음정',id:'m3',t:'롱톤 「아-」',kind:'sustain',sec:12,goal:'입을 열고 「아-」 12초 같은 음으로',what:'입을 연 상태에서도 숨과 음을 고르게 유지하는 연습이에요. 실제 노래 소리로 옮기는 단계예요.',
   steps:['복식호흡으로 숨을 채워요.','하품하듯 목 안쪽을 열고 「아-」.','허밍 때의 울림을 유지하면서 12초.','끝까지 크기도 일정하게.'],tips:['손가락 두 개가 들어갈 만큼 입을 열어요.','끝에서 음이 떨어지면 숨 부족 — 호흡으로 돌아가요.']},
+ {ch:'표현',id:'e3',t:'내 목소리에 어울리는 장르',kind:'genre',sec:25,goal:'좋아하는 노래 한 소절을 25초 불러 보기',what:'목소리의 안정감, 비브라토, 음 움직임, 숨소리, 밝기, 음역을 듣고 어떤 장르에 가까운지 알려 줘요. 노래를 다 부르고 나와도 결과 화면에 같이 나와요.',
+  steps:['좋아하는 노래의 후렴을 떠올려요 (반주 없이).','▶ 시작 후 「소리 내기」가 나오면 평소처럼 25초 불러요.','가사 대신 「라라라」로 불러도 돼요.','「내 음역 재기」를 먼저 해 두면 더 정확해요.'],tips:['다른 스타일의 노래로 몇 번 해 보면 결과가 쌓여서 더 정확해져요.','점수가 높다고 잘 부르는 건 아니에요. 스타일이 비슷하다는 뜻이에요.']},
  {ch:'표현',id:'e1',t:'크레센도·데크레센도',kind:'dyn',sec:9,goal:'작게 → 크게 → 작게, 음은 그대로',what:'같은 음을 작게 시작해서 키웠다가 다시 줄이는 연습이에요. 크게 할 때 음이 올라가고, 작게 할 때 음이 떨어지는 버릇을 잡아 줘요.',
   steps:['편한 높이로 「아-」를 아주 작게 시작해요.','3초 동안 점점 크게.','다음 3초는 크게 유지하다가','마지막 3초 동안 점점 작게.'],tips:['크게 = 숨을 더 많이, 목에 힘 X.','작게 할 때도 소리가 꺼지지 않게 숨을 받쳐요.']},
  {ch:'표현',id:'e2',t:'비브라토 기초',kind:'vib',sec:8,goal:'1초에 4~7번 고르게 떨리는 음',what:'비브라토는 음을 위아래로 살짝 규칙적으로 흔드는 기술이에요. 억지로 만들기보다 롱톤이 안정된 뒤에 연습해요.',
@@ -1020,6 +1023,7 @@ async function vStart(){const l=vCur;if(!l)return;if(l.kind==='info'){vMark(l.id
  if(vRun){vStop('그만뒀어요.');return}if(playing){status('노래를 멈춘 뒤에 시작해 주세요.',true);return}if(!await mic())return;
  const b=new Float32Array(2048),t0=ac.currentTime+.05;vRun={raf:0,fr:[],tg:[],nz:[],th:.004};$('#vGo').textContent='■ 그만';$('#vRes').textContent='';
  let ph;if(l.kind==='breath')ph=[['코로 들이쉬기',4,'in'],['참기',4,'hold'],['「스-」 길게 내쉬기',25,'out']];
+ else if(l.kind==='genre')ph=[['숨 채우기',2,'in'],['소리 내기 (좋아하는 노래 한 소절)',l.sec,'out']];
  else if(l.kind==='range')ph=[['숨 채우기',2,'in'],['「아-」 천천히 내려가서 제일 낮은 음 버티기',9,'out',0,0],['쉬기',2,'hold'],['「아-」 천천히 올라가서 제일 높은 음 버티기',9,'out',0,1]];
  else if(l.kind==='match'){const mid=vMid(),offs=[0,3,-2].map(o=>mid+o+Math.round(Math.random()*2-1));vRun.tg=offs;ph=[];offs.forEach((m,i)=>{ph.push(['들어 보세요 ('+(i+1)+'/3)',1.6,'listen',m]);ph.push(['따라 하세요 「아-」',3,'out',m,i])});offs.forEach((m,i)=>tone(hz(m),t0+i*4.6,1.4,.2,'triangle',ac.destination))}
  else ph=[['숨 채우기',3,'in'],[l.kind==='siren'?'낮은 음 → 높은 음 → 낮은 음':l.kind==='dyn'?'작게 → 크게 → 작게':l.kind==='burst'?(l.voiced?'「하!」 짧게 반복':'「스!」 짧게 반복'):'소리 내기',l.sec,'out']];
@@ -1030,7 +1034,7 @@ async function vStart(){const l=vCur;if(!l)return;if(l.kind==='info'){vMark(l.id
   if(cur[2]==='in'){vCircle(pt/cur[1],cur[0]+' '+Math.ceil(cur[1]-pt),'#3b82f6');return}
   if(cur[2]==='hold'){vRun.nz.push(r);const z=vRun.nz.slice().sort((a,b)=>a-b);vRun.th=Math.max(.0012,Math.min(.004,(z[z.length>>1]||0)*2.5));vCircle(1,cur[0]+' '+Math.ceil(cur[1]-pt),'#eab308');return}
   if(cur[2]==='listen'){vCircle(.6,cur[0]+' · '+nm(cur[3]),'#eab308');return}
-  const f=detect(b,ac.sampleRate,.5,.004),m=f>0?69+12*Math.log2(f/440):null;vRun.fr.push({t:pt,dt,r,m,i:cur[4]});
+  const f=detect(b,ac.sampleRate,.5,.004),m=f>0?69+12*Math.log2(f/440):null;vRun.fr.push({t:pt,dt,r,m,i:cur[4]});if(l.kind==='genre'){if(!vRun.vf){vRun.vf=true;VF=[]}vfPush(pt,m,b,ac.sampleRate)}
   if(l.kind==='breath'){vCircle(1-pt/20,cur[0]+' · '+pt.toFixed(1)+'초','#22c55e');if(r>vRun.th)quiet=0;else if(pt>1.5){quiet+=dt;if(quiet>.8){vFinish(l);return}}}
   else if(l.kind==='burst'){vCircle(Math.min(1,r*30),cur[0]+' · '+Math.ceil(cur[1]-pt)+'초','#22c55e')}
   else if(l.kind==='match'){const d=m!=null?((m-cur[3])%12+18)%12-6:null;vCircle(m!=null?1-Math.min(1,Math.abs(d)/3):.4,cur[0]+(m!=null?' · '+(Math.abs(d)<.5?'맞아요':d>0?'높아요 ▼':'낮아요 ▲'):''),m!=null&&Math.abs(d)<.5?'#22c55e':'#64748b')}
@@ -1045,6 +1049,7 @@ function vFinish(l){const F=vRun?vRun.fr:[],tg=vRun?vRun.tg:[],TH=vRun?vRun.th:.
   ok=n>=l.need&&longs<=n/3;h=n?'<b>'+n+'번</b> 끊어서 냈어요 (목표 '+l.need+'번). '+(longs>n/3?'소리가 길게 이어진 게 많아요. 더 짧게 「툭」 끊어 보세요.':'짧게 잘 끊었어요.'):(l.voiced?none:'소리가 안 잡혔어요.')}
  else if(l.kind==='match'){const res=tg.map((t,i)=>{const v=F.filter(x=>x.i===i&&x.m!=null&&x.t>.6).map(x=>x.m).sort((a,b)=>a-b);if(v.length<10)return null;const mm=v[v.length>>1];return (((mm-t)%12)+18)%12-6});
   const good=res.filter(d=>d!=null&&Math.abs(d)<=.5).length;ok=good>=3;h=res.map((d,i)=>(i+1)+'번째 ('+nm(tg[i])+'): '+(d==null?'소리 없음':Math.abs(d)<=.5?'맞음 ✓ ('+(d>=0?'+':'')+Math.round(d*100)+'센트)':(d>0?'높음 ':'낮음 ')+Math.abs(Math.round(d*100))+'센트')).join('<br>')+'<br>'+(ok?'귀와 목이 잘 연결돼 있어요!':'틀린 쪽(높음/낮음)이 한쪽으로 몰리면 그 방향 버릇이 있는 거예요.')}
+ else if(l.kind==='genre'){let rg=null;try{rg=JSON.parse(localStorage.getItem('kb-vrange')||'null')}catch(e){}const r=genreOf(VF,{lo:rg?rg.lo:null,hi:rg?rg.hi:null});if(!r)h='목소리가 충분히 잡히지 않았어요. 마이크 가까이에서 조금 더 크게, 쉬지 말고 불러 보세요.';else{ok=true;try{const H=JSON.parse(localStorage.getItem('kb-genre')||'[]');H.push({S:r.S,at:Date.now()});localStorage.setItem('kb-genre',JSON.stringify(H.slice(-12)))}catch(e){}h=genreHTML(r,'이번에 들어 본 결과')}}
  else if(l.kind==='range'){const st=i=>{const v=F.filter(x=>x.i===i&&x.m!=null);const out=[];let a=0;for(let j=0;j<v.length;j++){while(v[j].t-v[a].t>.45)a++;if(v[j].t-v[a].t>=.4){const w=v.slice(a,j+1).map(x=>x.m).sort((p,q)=>p-q),md=w[w.length>>1];if(w[Math.floor(w.length*.9)]-w[Math.floor(w.length*.1)]<1.2)out.push(md)}}return out};
   const L0=st(0),H0=st(1),all=[...L0,...H0];if(all.length<2){h=none}else{const lo=Math.round(Math.min(...all)),hi=Math.round(Math.max(...all)),rg=hi-lo;ok=rg>=12;try{localStorage.setItem('kb-vrange',JSON.stringify({lo,hi,at:Date.now()}))}catch(e){}
    const P=[['베이스',40,64],['바리톤',45,69],['테너',48,72],['알토',53,77],['메조소프라노',57,81],['소프라노',60,84]],c=(lo+hi)/2,near=P.slice().sort((a,b)=>Math.abs((a[1]+a[2])/2-c)-Math.abs((b[1]+b[2])/2-c))[0];
@@ -1061,6 +1066,64 @@ function vFinish(l){const F=vRun?vRun.fr:[],tg=vRun?vRun.tg:[],TH=vRun?vRun.th:.
  else h='<p style="font-weight:700;font-size:17px;margin:0 0 4px">조금만 더!</p>'+h;
  $('#vRes').innerHTML=h;vRender()}
 $('#vGo').onclick=vStart;vRender();
+// ---- 목소리로 어울리는 장르 찾기 ----
+let VF=[];const VFspec=new Float32Array(1024);
+function vfPush(t,m,b,sr){if(VF.length>30000)return;let r=0;for(let i=0;i<b.length;i+=2)r+=b[i]*b[i];r=Math.sqrt(r/(b.length/2));let c=null,cen=null;
+ if(m!=null){const L=Math.round(sr/(440*2**((m-69)/12)));if(L>1&&L<b.length/2){let x=0,y=0,z=0;for(let i=0;i+L<b.length;i+=2){x+=b[i]*b[i+L];y+=b[i]*b[i];z+=b[i+L]*b[i+L]}c=x/Math.sqrt(y*z+1e-12)}
+  an.getFloatFrequencyData(VFspec);let num=0,den=0;const hzb=sr/2/VFspec.length;for(let k=2;k<VFspec.length;k++){const p=10**(VFspec[k]/20);num+=p*k*hzb;den+=p}cen=den?num/den:null}
+ VF.push({t,m,r,c,cen})}
+const GEN=[
+ {g:'발라드',ex:['성시경 「거리에서」','폴킴 「모든 날 모든 순간」','거미 「You Are My Everything」']},
+ {g:'R&B · 소울',ex:['크러쉬 「Beautiful」','헤이즈 「저 별」','나얼 「같은 시간 속의 너」']},
+ {g:'록 · 밴드',ex:['버즈 「가시」','YB 「나는 나비」','데이식스 「한 페이지가 될 수 있게」']},
+ {g:'트로트',ex:['장윤정 「어머나」','임영웅 「이제 나만 믿어요」','홍진영 「사랑의 배터리」']},
+ {g:'포크 · 어쿠스틱',ex:['김광석 「서른 즈음에」','10CM 「봄이 좋냐??」','아이유 「밤편지」']},
+ {g:'댄스 · 팝',ex:['아이유 「Blueming」','BTS 「Dynamite」','볼빨간사춘기 「우주를 줄게」']},
+ {g:'힙합 · 랩',ex:['에픽하이 「Fly」','다이나믹 듀오 「출첵」','지코 「아무노래」']}];
+function genreOf(F,extra={}){const V=F.filter(x=>x.m!=null);if(V.length<180)return null;const dts=[];for(let i=1;i<F.length;i++)dts.push(F[i].t-F[i-1].t);const dt=Math.min(.05,Math.max(.01,dts.sort((a,b)=>a-b)[dts.length>>1]||1/60));
+ const cl=(x,a,b)=>Math.max(0,Math.min(1,(x-a)/(b-a))),q=(a,p)=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor((s.length-1)*p)]};
+ // 구간(끊김 0.15초 이내)
+ const segs=[];let cur=[];for(let i=0;i<F.length;i++){const x=F[i];if(x.m!=null){if(cur.length&&x.t-cur[cur.length-1].t>.15){segs.push(cur);cur=[]}cur.push(x)}}if(cur.length)segs.push(cur);
+ let held=0,heldSd=[],vibT=0,vibW=0,vibD=[],chg=0,bend=0;
+ for(const s of segs){const dur=s.length*dt,ms=s.map(x=>x.m);
+  for(let i=1;i<ms.length;i++){if(Math.abs(Math.round(ms[i])-Math.round(ms[i-1]))>=1)chg++}
+  if(dur>=.5){const sm=ms.map((_,i)=>{let a=0,c=0;for(let j=Math.max(0,i-Math.round(.25/dt));j<=Math.min(ms.length-1,i+Math.round(.25/dt));j++){a+=ms[j];c++}return a/c}),d=ms.map((x,i)=>x-sm[i]);
+   const sd=Math.sqrt(d.reduce((a,x)=>a+x*x,0)/d.length)*100;let zc=0;for(let i=1;i<d.length;i++)if((d[i-1]<0)!==(d[i]<0))zc++;const rate=zc/2/dur;
+   const tr=Math.abs(sm[sm.length-1]-sm[0]);if(tr<1){held+=dur;heldSd.push(sd)}
+   if(rate>=4&&rate<=7.5&&sd>=12){vibT+=dur;vibD.push(sd*1.41)}vibW+=dur}
+  for(let i=Math.round(.15/dt);i<ms.length;i++){const j=i-Math.round(.15/dt);if(Math.abs(ms[i]-ms[j])>=2&&Math.abs(ms[i]-ms[j])<=5)bend++}}
+ const vt=V.length*dt,tot=Math.max(dt,F[F.length-1].t-F[0].t),voicedFrac=vt/tot;
+ const actFrac=F.filter(x=>x.r>.01).length*dt/tot,speech=cl(actFrac-voicedFrac,.05,.35);
+ const ms=V.map(x=>x.m),lo=extra.lo!=null?extra.lo:q(ms,.05),hi=extra.hi!=null?extra.hi:q(ms,.95),cen=(q(ms,.25)+q(ms,.75))/2;
+ const stab=heldSd.length?1-cl(q(heldSd,.5),15,45):.4,sus=cl(held/vt,.1,.5),vib=vibW?cl(vibT/vibW,.05,.4):0,vibWide=vibD.length?cl(q(vibD,.5),40,90):0;
+ const agil=cl(chg/vt,1.5,5),bends=cl(bend*dt/vt,.06,.25),breathy=1-cl(q(V.filter(x=>x.c!=null).map(x=>x.c),.5)||.8,.6,.92);
+ const cens=V.map(x=>x.cen).filter(x=>x),bright=cens.length?cl(q(cens,.5),900,2600):.5;
+ const rdb=F.filter(x=>x.r>.004).map(x=>20*Math.log10(x.r)),dyn=rdb.length?cl(q(rdb,.9)-q(rdb,.1),6,20):.3,loud=rdb.length?cl(q(rdb,.9),-30,-12):.5;
+ const highR=cl(hi,64,76),rng=cl(hi-lo,10,24),beat=extra.beat!=null?extra.beat:.5;
+ const f={stab,sus,vib,vibWide,agil,bends,breathy,bright,dyn,loud,highR,rng,speech,beat,lo,hi,cen};
+ const S=[.32*stab+.26*sus+.22*vib+.2*cl(cen,52,66),
+  .38*agil+.2*vib+.2*breathy+.22*rng,
+  .3*loud+.25*bright+.3*highR+.15*dyn-.15*breathy,
+  .4*vibWide*cl(vib,0,.5)*2+.2*bends+.2*vib+.1*stab-.1*agil,
+  .3*(1-bright)+.25*breathy+.25*(1-highR)+.2*stab,
+  .3*bright+.25*beat+.2*cl(agil,.2,.7)+.25*(1-sus)*.8,
+  .6*speech+.4*beat].map(x=>Math.round(Math.max(0,Math.min(1,x))*100));
+ return{S,f}}
+function genreWhy(i,f){const r=[];const P=(c,t)=>{if(c)r.push(t)};
+ if(i===0){P(f.stab>.6,'긴 음을 흔들림 없이 유지해요');P(f.sus>.5,'음을 길게 끌어 주는 편이에요');P(f.vib>.4,'비브라토가 자연스럽게 들어가요')}
+ if(i===1){P(f.agil>.5,'음을 빠르게 오르내리는 게 자연스러워요');P(f.breathy>.5,'숨이 살짝 섞인 부드러운 소리예요');P(f.vib>.4,'비브라토가 있어요');P(f.rng>.5,'음역이 넓어요')}
+ if(i===2){P(f.loud>.5,'소리에 힘이 있어요');P(f.bright>.55,'소리가 밝고 앞으로 나와요');P(f.highR>.5,'고음이 잘 올라가요')}
+ if(i===3){P(f.vibWide>.4,'떨림 폭이 큰 비브라토예요');P(f.bends>.4,'음을 꺾고 굴리는 느낌이 있어요')}
+ if(i===4){P(f.bright<.45,'소리가 따뜻하고 차분해요');P(f.breathy>.5,'숨이 섞인 편안한 소리예요');P(f.highR<.5,'중저음이 편한 음역이에요')}
+ if(i===5){P(f.bright>.55,'소리가 밝아요');P(f.beat>.6,'박자를 잘 타요');P(f.sus<.4,'짧고 경쾌하게 끊는 편이에요')}
+ if(i===6){P(f.speech>.4,'음을 끄는 것보다 말하듯 리듬을 타요');P(f.beat>.6,'박자가 정확해요')}
+ return r.length?r.join(' · '):'두드러진 특징보다는 여러 점수의 합이에요'}
+function genreSong(){try{let rg=null;try{rg=JSON.parse(localStorage.getItem('kb-vrange')||'null')}catch(e){}const sung=notes.filter(n=>n.v>2),beat=sung.length?sung.filter(n=>n.on!=null&&Math.abs(n.on)<.15).length/sung.length:null;
+ const r=genreOf(VF,{lo:rg?rg.lo:null,hi:rg?rg.hi:null,beat});if(!r)return'';try{const H=JSON.parse(localStorage.getItem('kb-genre')||'[]');H.push({S:r.S,at:Date.now()});localStorage.setItem('kb-genre',JSON.stringify(H.slice(-12)))}catch(e){}
+ const H=JSON.parse(localStorage.getItem('kb-genre')||'[]');if(H.length>=2){const avg=r.S.map((_,i)=>Math.round(H.reduce((a,h)=>a+h.S[i],0)/H.length));return genreHTML({S:avg,f:r.f},'어울리는 장르 (최근 '+H.length+'번 부른 것 종합)')}return genreHTML(r,'어울리는 장르 (이번 노래 기준)')}catch(e){return''}}
+function genreHTML(res,title){if(!res)return'';const o=res.S.map((s,i)=>[s,i]).sort((a,b)=>b[0]-a[0]),f=res.f;
+ let h='<div><b>'+(title||'어울리는 장르')+'</b>';o.slice(0,3).forEach(([s,i],k)=>{h+='<p style="margin:6px 0 2px"><b>'+(k+1)+'. '+GEN[i].g+'</b> <span style="color:var(--mut)">'+s+'점</span><br><span style="font-size:14px">'+genreWhy(i,f)+'</span><br><span style="font-size:13px;color:var(--mut)">해 볼 만한 곡: '+GEN[i].ex.join(', ')+'</span></p>'});
+ h+='<p style="font-size:13px;color:var(--mut);margin-top:6px">음 안정감·비브라토·음 움직임·숨소리·소리 밝기·음역으로 계산한 참고용이에요. 마이크와 방 울림에 따라 달라지고, 노래 실력이 아니라 「어떤 스타일에 가까운지」예요. 다른 장르의 노래로도 몇 번 불러 보면 더 정확해져요.'+(o[0][0]-o[1][0]<5?' 1·2위 차이가 작아서 둘 다 어울려요.':'')+'</p></div>';return h}
 async function getMr(s){const k=s.srcId||s.id;if(mrCache[k])return mrCache[k];const bl=await idb('get','mr-'+k);if(!bl)return null;try{return mrCache[k]=await ac.decodeAudioData(await bl.arrayBuffer())}catch(e){return null}}
 function fft(re,im,inv){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
  for(let len=2;len<=n;len<<=1){const a=(inv?2:-2)*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const k=i+j,l=k+len/2,tr=re[l]*cr-im[l]*ci,ti=re[l]*ci+im[l]*cr;re[l]=re[k]-tr;im[l]=im[k]-ti;re[k]+=tr;im[k]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}
