@@ -231,7 +231,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 57</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 58</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -912,7 +912,7 @@ async function aiRun(sg){if(aiW||aiCur||!sg)return;const k=sg.srcId||sg.id,nm=sg
  w.onmessage=async e=>{const d=e.data;
   if(d.type==='dl')aiBar('AI 분리 모델 받는 중 (처음 한 번만, 약 67MB) '+Math.round(d.p*100)+'%',d.p);
   else if(d.type==='ep')aiBar('AI 분리 중: '+nm+' (시작)',0);
-  else if(d.type==='p'){aiCur.p=d.p;aiHead();const left=d.p>0?d.el/d.p*(1-d.p):0;aiBar('AI 분리 중: '+nm+' '+Math.round(d.p*100)+'%'+(d.p>.04&&d.p<1?' · 약 '+Math.max(1,Math.round(left/60))+'분 남음':'')+(playing?' (부르는 동안은 쉬어요)':''),d.p)}
+  else if(d.type==='p'){aiCur.p=d.p;aiHead();const left=d.p>0?d.el/d.p*(1-d.p):0;aiBar('AI 분리 중: '+nm+' '+Math.round(d.p*100)+'%'+(d.p>.04&&d.p<1?' · 약 '+Math.max(1,Math.round(left/60))+'분 남음':'')+(playing?' (부르는 동안은 쉬어요)':$('#go').disabled?' (노래 분석이 끝나면 이어서 해요)':''),d.p)}
   else if(d.type==='done'){w.terminate();aiW=null;aiBar('AI 분리 결과 저장 중: '+nm,1);try{await aiSave(k,d.L,d.R,ab)}catch(er){aiBar('AI 분리 결과를 저장하지 못했어요: '+(er&&er.message||er))}aiCur=null;aiHead();setTimeout(aiTick,3000)}
   else if(d.type==='err'){w.terminate();aiW=null;aiCur=null;const f=aiFail();f.push(k);aiSetFail(f);aiBar('AI 분리가 이 노래에서 안 됐어요: '+d.msg);aiHead()}};
  w.onerror=e=>{try{w.terminate()}catch(_){}aiW=null;aiCur=null;aiBar('AI 분리를 시작하지 못했어요: '+(e.message||'알 수 없는 오류'))};
@@ -926,7 +926,7 @@ const OCR_V=2;let ocrBusy=false;
 async function ocrNext(){if(ocrBusy||playing||!ac)return false;const done=new Set(JSON.parse(localStorage.getItem('kb-ocr-tried')||'[]'));const sg=USER.find(u=>u.audio&&u.lyrSrc==='screen'&&(u.ocrV||1)<OCR_V&&!done.has(u.srcId||u.id));if(!sg)return false;
  const k=sg.srcId||sg.id;done.add(k);localStorage.setItem('kb-ocr-tried',JSON.stringify([...done]));ocrBusy=true;const st=$('#status').textContent;aiBar('화면 가사를 새 방식으로 다시 읽는 중: '+sg.title.replace(/ \(\d+\)$/,''));
  try{const ok=await reread(sg);aiBar(ok?'「'+sg.title.replace(/ \(\d+\)$/,'')+'」 가사를 새 방식으로 다시 읽었어요 (일본어·외국어 포함).':null);if(ok)setTimeout(()=>{if(!aiW&&!aiCur&&!ocrBusy)aiBar()},8000)}catch(e){aiBar()}finally{ocrBusy=false}return true}
-function aiTick(){if(aiW){aiW.postMessage({type:playing?'pause':'resume'});return}if(aiCur||ocrBusy)return;aiFlush();if(playing||!ac)return;const sg=aiOn?aiNextSong():null;if(sg){aiRun(sg);return}ocrNext()}
+function aiTick(){const busy=playing||$('#go').disabled;if(aiW){aiW.postMessage({type:busy?'pause':'resume'});return}if(aiCur||ocrBusy)return;if(busy||!ac)return;aiFlush();const sg=aiOn?aiNextSong():null;if(sg){aiRun(sg);return}ocrNext()}
 setInterval(aiTick,2000);
 $('#aiTog').onclick=()=>{aiOn=!aiOn;try{localStorage.setItem('kb-ai',aiOn?'1':'0')}catch(e){}aiTogLab();if(!aiOn&&aiW){aiW.terminate();aiW=null;aiCur=null;aiBar()}else if(aiOn){aiSetFail([]);aiTick()}};aiTogLab();
 // ---- 구글 드라이브 자동 동기화 (drive.file: 이 앱이 만든 파일만 접근) ----
