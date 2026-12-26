@@ -231,7 +231,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <li>가사가 엇나가면 「가사 타이밍 맞추기」로 노래를 들으며 줄마다 한 번씩 탭하세요.</li>
     <li>키·템포는 동요에만 적용돼요. 원곡은 그대로 재생돼요.</li>
   </ul>
-  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 55</p>
+  <p style="font-size:13px;color:var(--mut);margin:0">앱 버전 56</p>
   </details>
   <button id="tap" class="tap" hidden>지금 이 줄 시작!</button>
 </div></section>
@@ -1005,7 +1005,11 @@ const VL=[
   steps:['편한 높이로 「아-」를 아주 작게 시작해요.','3초 동안 점점 크게.','다음 3초는 크게 유지하다가','마지막 3초 동안 점점 작게.'],tips:['크게 = 숨을 더 많이, 목에 힘 X.','작게 할 때도 소리가 꺼지지 않게 숨을 받쳐요.']},
  {ch:'표현',id:'e2',t:'비브라토 기초',kind:'vib',sec:8,goal:'1초에 4~7번 고르게 떨리는 음',what:'비브라토는 음을 위아래로 살짝 규칙적으로 흔드는 기술이에요. 억지로 만들기보다 롱톤이 안정된 뒤에 연습해요.',
   steps:['롱톤으로 「아-」를 내요.','음을 아주 조금 「높-낮-높-낮」 천천히 흔들어요 (1초에 2~3번).','익숙해지면 조금씩 빠르게 (1초에 5번쯤).','8초 동안 일정하게.'],tips:['배가 아니라 소리의 높이가 흔들리는 거예요.','너무 크게 흔들면 음정이 틀린 것처럼 들려요.']}];
-let vCur=null,vRun=null;
+let vCur=null,vRun=null,rawSt=null,rawAn=null;const HISS=new Float32Array(1024);
+// 「스-」 같은 바람 소리는 폰의 통화용 소음 제거가 지워 버리므로, 숨 연습 때는 소리 처리를 모두 끈 마이크를 따로 연다
+async function rawMic(){await ensure();if(rawAn)return rawAn;try{rawSt=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const src=ac.createMediaStreamSource(rawSt);rawAn=ac.createAnalyser();rawAn.fftSize=2048;rawAn.smoothingTimeConstant=.3;src.connect(rawAn);return rawAn}catch(e){return(await mic())?an:null}}
+function rawOff(){if(rawSt){rawSt.getTracks().forEach(t=>t.stop());rawSt=null;rawAn=null}}
+function hissDb(A){A.getFloatFrequencyData(HISS);const hz=ac.sampleRate/2/HISS.length,a=Math.round(2500/hz),b=Math.min(HISS.length-1,Math.round(11000/hz));let p=0;for(let k=a;k<=b;k++)p+=10**(HISS[k]/10);return 10*Math.log10(p/(b-a+1)+1e-20)}
 function vDone(){try{return new Set(JSON.parse(localStorage.getItem('kb-vles')||'[]'))}catch(e){return new Set()}}
 function vMark(id){const d=vDone();d.add(id);try{localStorage.setItem('kb-vles',JSON.stringify([...d]))}catch(e){}}
 function vRender(){const d=vDone(),L=$('#vList');L.innerHTML='';let ch='';VL.forEach(l=>{if(l.ch!==ch){ch=l.ch;const h=document.createElement('div');h.className='lab';h.style.cssText='width:100%;margin-top:6px';h.textContent=ch;L.appendChild(h)}
@@ -1014,7 +1018,7 @@ function vRender(){const d=vDone(),L=$('#vList');L.innerHTML='';let ch='';VL.for
 function vShow(){const l=vCur,p=$('#vPanel');if(!l){p.hidden=true;return}p.hidden=false;$('#vT').textContent=l.ch+' · '+l.t;$('#vWhat').textContent=l.what;$('#vSteps').innerHTML=l.steps.map(s=>'<li>'+esc(s)+'</li>').join('');$('#vTips').innerHTML=l.tips.map(s=>'<li>'+esc(s)+'</li>').join('');$('#vGoal').textContent='목표: '+l.goal;$('#vRes').textContent='';
  const info=l.kind==='info';$('#vCirW').hidden=info;$('#vBig').hidden=info;$('#vGo').textContent=info?(vDone().has(l.id)?'읽었어요 ✓':'다 확인했어요 ✓'):'▶ 시작';vCircle(0,'');try{p.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}}
 function vCircle(sc,txt,col){const c=$('#vCir');c.style.transform='scale('+(.45+.55*Math.max(0,Math.min(1,sc)))+')';c.style.background=col||'#3b82f6';$('#vBig').textContent=txt}
-function vStop(msg){if(vRun){cancelAnimationFrame(vRun.raf);vRun=null}if(vCur&&vCur.kind!=='info')$('#vGo').textContent='▶ 시작';if(msg)$('#vRes').innerHTML=msg}
+function vStop(msg){if(vRun){cancelAnimationFrame(vRun.raf);vRun=null}rawOff();if(vCur&&vCur.kind!=='info')$('#vGo').textContent='▶ 시작';if(msg)$('#vRes').innerHTML=msg}
 function nm(m){return['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'][((m%12)+12)%12]+(Math.floor(m/12)-1)}
 let vRangeOld=null;try{vRangeOld=JSON.parse(localStorage.getItem('kb-vrange')||'null')}catch(e){}
 function vFit(lo,hi){if(!song||!song.list||song.list.length<8)return'';const ms=song.list.map(n=>n.m0).filter(m=>m>20).sort((a,b)=>a-b);if(ms.length<8)return'';const sl=Math.round(ms[Math.floor(ms.length*.03)]),sh=Math.round(ms[Math.floor(ms.length*.97)]);
@@ -1023,8 +1027,8 @@ function vFit(lo,hi){if(!song||!song.list||song.list.length<8)return'';const ms=
  if(!best.sc)r+='내 음역 안에 다 들어와요. 원키로 불러도 돼요.';else if(best.over&&!best.under)r+='가장 높은 음이 '+best.over+'음 높아요. 노래방에서 키를 -'+best.over+' 정도로 내리면 편해요.';else if(best.under&&!best.over)r+='가장 낮은 음이 '+best.under+'음 낮아요. 키를 +'+best.under+' 정도 올리면 편해요.';else r+='위아래로 다 벗어나요 ('+(sh-sl)+'음 폭). 연습하면서 음역을 넓혀 보세요.';return r}
 function vMid(){return +localStorage.getItem('kb-vmid')||57}
 async function vStart(){const l=vCur;if(!l)return;if(l.kind==='info'){vMark(l.id);vRender();$('#vGo').textContent='읽었어요 ✓';const nx=VL[VL.indexOf(l)+1];$('#vRes').innerHTML=nx?'다음: '+esc(nx.t):'';return}
- if(vRun){vStop('그만뒀어요.');return}if(playing){status('노래를 멈춘 뒤에 시작해 주세요.',true);return}if(!await mic())return;
- const b=new Float32Array(2048),t0=ac.currentTime+.05;vRun={raf:0,fr:[],tg:[],nz:[],th:.004};$('#vGo').textContent='■ 그만';$('#vRes').textContent='';
+ if(vRun){vStop('그만뒀어요.');return}if(playing){status('노래를 멈춘 뒤에 시작해 주세요.',true);return}const airy=l.kind==='breath'||(l.kind==='burst'&&!l.voiced);let RA=null;if(airy){RA=await rawMic();if(!RA)return}else if(!await mic())return;
+ const b=new Float32Array(2048),t0=ac.currentTime+.05;vRun={raf:0,fr:[],tg:[],nz:[],th:.004,RA,base:[]};$('#vGo').textContent='■ 그만';$('#vRes').textContent='';
  let ph;if(l.kind==='breath')ph=[['코로 들이쉬기',4,'in'],['참기',4,'hold'],['「스-」 길게 내쉬기',25,'out']];
  else if(l.kind==='genre')ph=[['숨 채우기',2,'in'],['소리 내기 (좋아하는 노래 한 소절)',l.sec,'out']];
  else if(l.kind==='range')ph=[['숨 채우기',2,'in'],['「아-」 천천히 내려가서 제일 낮은 음 버티기',9,'out',0,0],['쉬기',2,'hold'],['「아-」 천천히 올라가서 제일 높은 음 버티기',9,'out',0,1]];
@@ -1033,22 +1037,24 @@ async function vStart(){const l=vCur;if(!l)return;if(l.kind==='info'){vMark(l.id
  let quiet=0,last=ac.currentTime;
  const step=()=>{if(!vRun)return;vRun.raf=requestAnimationFrame(step);const now=ac.currentTime,t=now-t0,dt=Math.min(.1,now-last);last=now;let acc=0,cur=null,pt=0;for(const p of ph){if(t<acc+p[1]){cur=p;pt=t-acc;break}acc+=p[1]}
   if(!cur){vFinish(l);return}if(t<0)return;
-  an.getFloatTimeDomainData(b);let r=0;for(let i=0;i<b.length;i+=4)r+=b[i]*b[i];r=Math.sqrt(r/(b.length/4));
+  (vRun.RA||an).getFloatTimeDomainData(b);let r=0;for(let i=0;i<b.length;i+=4)r+=b[i]*b[i];r=Math.sqrt(r/(b.length/4));
+  let hd=null;if(vRun.RA){const db=hissDb(vRun.RA);if(cur[2]==='in'||cur[2]==='hold'){if(pt>.6)vRun.base.push(db)}else{const B=vRun.base.slice().sort((x,y)=>x-y),bl=B.length?B[Math.floor(B.length*.3)]:db-20;hd=db-bl}}
   if(cur[2]==='in'){vCircle(pt/cur[1],cur[0]+' '+Math.ceil(cur[1]-pt),'#3b82f6');return}
   if(cur[2]==='hold'){vRun.nz.push(r);const z=vRun.nz.slice().sort((a,b)=>a-b);vRun.th=Math.max(.0012,Math.min(.004,(z[z.length>>1]||0)*2.5));vCircle(1,cur[0]+' '+Math.ceil(cur[1]-pt),'#eab308');return}
   if(cur[2]==='listen'){vCircle(.6,cur[0]+' · '+nm(cur[3]),'#eab308');return}
-  const f=detect(b,ac.sampleRate,.5,.004),m=f>0?69+12*Math.log2(f/440):null;vRun.fr.push({t:pt,dt,r,m,i:cur[4]});if(l.kind==='genre'){if(!vRun.vf){vRun.vf=true;VF=[]}vfPush(pt,m,b,ac.sampleRate)}
-  if(l.kind==='breath'){vCircle(1-pt/20,cur[0]+' · '+pt.toFixed(1)+'초','#22c55e');if(r>vRun.th)quiet=0;else if(pt>1.5){quiet+=dt;if(quiet>.8){vFinish(l);return}}}
-  else if(l.kind==='burst'){vCircle(Math.min(1,r*30),cur[0]+' · '+Math.ceil(cur[1]-pt)+'초','#22c55e')}
+  const f=vRun.RA?-1:detect(b,ac.sampleRate,.5,.004),m=f>0?69+12*Math.log2(f/440):null;vRun.fr.push({t:pt,dt,r,m,i:cur[4],hd});if(l.kind==='genre'){if(!vRun.vf){vRun.vf=true;VF=[]}vfPush(pt,m,b,ac.sampleRate)}
+  if(l.kind==='breath'){const on=hd!=null?hd>6:r>vRun.th;vCircle(on?1-pt/25*.6:.35,cur[0]+' · '+pt.toFixed(1)+'초'+(on?' · 잡히는 중 ✓':pt>.8?' · 소리가 안 잡혀요':''),on?'#22c55e':'#64748b');if(on)quiet=0;else if(pt>2){quiet+=dt;if(quiet>1.2){vFinish(l);return}}}
+  else if(l.kind==='burst'){const lv=hd!=null?Math.max(0,hd)/25:r*30;vCircle(Math.min(1,lv),cur[0]+' · '+Math.ceil(cur[1]-pt)+'초',lv>.3?'#22c55e':'#64748b')}
   else if(l.kind==='match'){const d=m!=null?((m-cur[3])%12+18)%12-6:null;vCircle(m!=null?1-Math.min(1,Math.abs(d)/3):.4,cur[0]+(m!=null?' · '+(Math.abs(d)<.5?'맞아요':d>0?'높아요 ▼':'낮아요 ▲'):''),m!=null&&Math.abs(d)<.5?'#22c55e':'#64748b')}
   else{if(m!=null){const h=vRun.hm||(vRun.hm=[]);h.push(m);if(h.length>20)h.shift();const md=h.slice().sort((a,b)=>a-b)[h.length>>1],nn=Math.round(md);if(vRun.shown==null||Math.abs(md-vRun.shown)>.7)vRun.shown=nn}vCircle(m!=null?.55+.45*Math.min(1,r*30):.45,cur[0]+' · '+Math.ceil(cur[1]-pt)+'초'+(vRun.shown!=null&&m!=null?' · '+nm(vRun.shown):''),m!=null?'#22c55e':'#64748b')}};
  step()}
 function vFinish(l){const F=vRun?vRun.fr:[],tg=vRun?vRun.tg:[],TH=vRun?vRun.th:.004;vStop();let ok=false,h='';const V=F.filter(x=>x.m!=null),dur=V.reduce((a,x)=>a+x.dt,0),ms=V.map(x=>x.m).sort((a,b)=>a-b),med=ms[ms.length>>1]||0;
  const none='목소리가 안 잡혔어요. 마이크 가까이에서 조금 더 크게 해 보세요.';
- if(l.kind==='breath'){const on=F.filter(x=>x.r>TH);let end=0;for(const x of F)if(x.r>TH)end=x.t;const rs=on.map(x=>x.r),mu=rs.reduce((a,b)=>a+b,0)/(rs.length||1),cv=rs.length?Math.sqrt(rs.reduce((a,b)=>a+(b-mu)**2,0)/rs.length)/mu:1;
-  ok=end>=15&&cv<.6;h=end<1?'소리가 안 잡혔어요. 마이크 가까이에서 「스-」를 조금 더 크게 내 보세요.':'<b>'+end.toFixed(1)+'초</b> 동안 내쉬었어요. '+(end>=15?'길이 통과!':'15초가 목표예요.')+' 고르기: '+(cv<.35?'아주 고름':cv<.6?'괜찮음':'들쭉날쭉 — 숨을 조금씩 일정하게')+'.'}
+ const isOn=x=>x.hd!=null?x.hd>6:x.r>TH,pw=x=>x.hd!=null?10**(x.hd/20):x.r;
+ if(l.kind==='breath'){const on=F.filter(isOn);let end=0;for(const x of F)if(isOn(x))end=x.t;const rs=on.map(pw),mu=rs.reduce((a,b)=>a+b,0)/(rs.length||1),cv=rs.length?Math.sqrt(rs.reduce((a,b)=>a+(b-mu)**2,0)/rs.length)/mu:1;
+  ok=end>=15&&cv<.6;h=end<1?'소리가 안 잡혔어요. 휴대폰 아래쪽(마이크 구멍)을 입에서 한 뼘 거리로 두고 「스-」를 내 보세요. 이어폰 마이크라면 빼고 해 보세요.':'<b>'+end.toFixed(1)+'초</b> 동안 내쉬었어요. '+(end>=15?'길이 통과!':'15초가 목표예요.')+' 고르기: '+(cv<.35?'아주 고름':cv<.6?'괜찮음':'들쭉날쭉 — 숨을 조금씩 일정하게')+'.'}
  else if(l.kind==='burst'){const rs=F.map(x=>x.r).sort((a,b)=>a-b),fl=rs[Math.floor(rs.length*.2)]||0,hiTh=Math.max(.006,fl*3),loTh=Math.max(.003,fl*1.6);let n=0,on=false,st=0,longs=0;
-  for(const x of F){if(!on&&x.r>hiTh&&(!l.voiced||x.m!=null)){on=true;st=x.t;n++}else if(on&&x.r<loTh){on=false;if(x.t-st>.6)longs++}}
+  for(const x of F){const up=x.hd!=null?x.hd>10:x.r>hiTh,dn=x.hd!=null?x.hd<4:x.r<loTh;if(!on&&up&&(!l.voiced||x.m!=null)){on=true;st=x.t;n++}else if(on&&dn){on=false;if(x.t-st>.6)longs++}}
   ok=n>=l.need&&longs<=n/3;h=n?'<b>'+n+'번</b> 끊어서 냈어요 (목표 '+l.need+'번). '+(longs>n/3?'소리가 길게 이어진 게 많아요. 더 짧게 「툭」 끊어 보세요.':'짧게 잘 끊었어요.'):(l.voiced?none:'소리가 안 잡혔어요.')}
  else if(l.kind==='match'){const res=tg.map((t,i)=>{const v=F.filter(x=>x.i===i&&x.m!=null&&x.t>.6).map(x=>x.m).sort((a,b)=>a-b);if(v.length<10)return null;const mm=v[v.length>>1];return (((mm-t)%12)+18)%12-6});
   const good=res.filter(d=>d!=null&&Math.abs(d)<=.5).length;ok=good>=3;h=res.map((d,i)=>(i+1)+'번째 ('+nm(tg[i])+'): '+(d==null?'소리 없음':Math.abs(d)<=.5?'맞음 ✓ ('+(d>=0?'+':'')+Math.round(d*100)+'센트)':(d>0?'높음 ':'낮음 ')+Math.abs(Math.round(d*100))+'센트')).join('<br>')+'<br>'+(ok?'귀와 목이 잘 연결돼 있어요!':'틀린 쪽(높음/낮음)이 한쪽으로 몰리면 그 방향 버릇이 있는 거예요.')}
